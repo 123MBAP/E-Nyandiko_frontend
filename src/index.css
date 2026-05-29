@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* MIFOTRA-inspired palette (light-only) */
+    --text: #596394;
+    --text-h: #1c252c;
+    --bg: #fff;
+    --border: #dee2e6;
+    --code-bg: #f6f8fa;
+    --accent: #0b6fb2;
+    --accent-hover: #0f7ec8;
+    --accent-bg: rgba(11, 111, 178, 0.1);
+    --accent-border: rgba(11, 111, 178, 0.5);
+    --social-bg: rgba(246, 248, 250, 0.9);
+    --shadow:
+      rgba(0, 0, 0, 0.08) 0 12px 24px -16px,
+      rgba(0, 0, 0, 0.06) 0 4px 12px -8px;
+
+    --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+    --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+    --mono: ui-monospace, Consolas, monospace;
+
+    font: 16px/155% var(--sans);
+    letter-spacing: 0.1px;
+    color-scheme: light;
+    color: var(--text);
+    background: var(--social-bg);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+
+    @media (min-width: 1024px) {
+      font-size: 17px;
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: clip;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  #root {
+    min-height: 100svh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--heading);
+    font-weight: 500;
+    color: var(--text-h);
+  }
+
+  h1 {
+    font-size: 44px;
+    letter-spacing: -1.2px;
+    margin: 22px 0;
+
+    @media (max-width: 1024px) {
+      font-size: 32px;
+      margin: 16px 0;
+    }
+  }
+
+  h2 {
+    font-size: 24px;
+    line-height: 118%;
+    letter-spacing: -0.24px;
+    margin: 0 0 8px;
+
+    @media (max-width: 1024px) {
+      font-size: 20px;
+    }
+  }
+
+  h3 {
+    font-size: 18px;
+    line-height: 125%;
+    letter-spacing: -0.12px;
+    margin: 0 0 8px;
+  }
+
+  h4 {
+    font-size: 16px;
+    line-height: 130%;
+    letter-spacing: -0.08px;
+    margin: 0 0 6px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .counter {
+    font-family: var(--mono);
+    display: inline-flex;
+    border-radius: 4px;
+    color: var(--text-h);
+  }
+
+  code {
+    font-family: var(--mono);
+    display: inline;
+    border-radius: 4px;
+    color: var(--text-h);
+    font-size: 15px;
+    line-height: 135%;
+    padding: 4px 8px;
+    background: var(--code-bg);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+}

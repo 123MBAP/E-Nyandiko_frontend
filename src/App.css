@@ -1,0 +1,569 @@
+@reference "tailwindcss";
+
+@layer components {
+  .layout {
+    @apply min-h-screen flex flex-col;
+  }
+
+  .topbar {
+    @apply flex justify-between items-center px-5 py-4 text-left border-b;
+    border-color: var(--border);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+
+  .topbar__left {
+    @apply flex items-center gap-3;
+  }
+
+  .topbar__right {
+    @apply flex gap-3 items-center;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-3 py-1.5 rounded-full border text-sm;
+    border-color: var(--border);
+    background: var(--social-bg);
+    color: var(--text-h);
+    white-space: nowrap;
+  }
+
+  .brand {
+    @apply font-semibold no-underline;
+    color: var(--text-h);
+  }
+
+  .brand--with-logo {
+    @apply inline-flex items-center gap-2;
+  }
+
+  .brand__logo {
+    height: 36px;
+    width: auto;
+    display: block;
+  }
+
+  .content {
+    @apply px-5 py-6 text-left flex-1 w-full;
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .app-shell {
+    @apply flex flex-1 min-h-0;
+  }
+
+  .sidebar {
+    width: 240px;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg,
+        color-mix(in oklab, var(--accent) 7%, var(--bg)),
+        color-mix(in oklab, var(--accent) 14%, var(--social-bg)));
+  }
+
+  .sidebar__nav {
+    @apply grid gap-2 p-4;
+  }
+
+  .sidebar__nav a {
+    @apply no-underline px-3 py-2 rounded-lg border;
+    border-color: transparent;
+    color: var(--text-h);
+    background: transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sidebar__nav a:hover {
+    background: color-mix(in oklab, var(--accent-bg) 22%, var(--social-bg));
+    border-color: color-mix(in oklab, var(--border) 70%, var(--accent-border));
+  }
+
+  .sidebar__nav a.active {
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .sidebar__logout {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .stack {
+    @apply grid gap-4;
+  }
+
+  .grid-layout {
+    @apply grid gap-4 grid-cols-1;
+  }
+
+  @media (min-width: 900px) {
+    .grid-layout {
+      @apply grid-cols-2;
+    }
+  }
+
+  .panel {
+    @apply p-4 rounded-xl border;
+    border-color: var(--border);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+
+  .card {
+    @apply p-4 rounded-xl border;
+    border-color: color-mix(in oklab, var(--border) 92%, var(--social-bg));
+    background: var(--bg);
+    box-shadow: none;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  /* Make clickability obvious: only link-cards get hover/focus affordances. */
+  a.card,
+  .card-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  a.card:hover,
+  .card-link:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--accent-border) 70%, var(--border));
+    background: color-mix(in oklab, var(--social-bg) 85%, var(--accent-bg));
+    box-shadow: var(--shadow);
+  }
+
+  a.card:active,
+  .card-link:active {
+    transform: translateY(0);
+  }
+
+  a.card:focus-visible,
+  .card-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  a.card:hover .card-title,
+  .card-link:hover .card-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .cards {
+    @apply grid gap-4 grid-cols-1;
+  }
+
+  .cards--agreements {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  @media (min-width: 900px) {
+    .cards {
+      @apply grid-cols-3;
+    }
+
+    .cards--agreements {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .cards--agreements {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .page-header__title {
+    min-width: 240px;
+  }
+
+  .card-link {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .card-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .card-title {
+    font-weight: 600;
+    color: var(--text-h);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .kv-label {
+    min-width: 160px;
+  }
+
+  .card--dashed {
+    border-style: dashed;
+    text-align: center;
+  }
+
+  .pdf-shell {
+    min-height: calc(100svh - 140px);
+  }
+
+  .pdf-viewer {
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  .form {
+    @apply grid gap-3;
+  }
+
+  .field {
+    @apply grid gap-1.5;
+  }
+
+  .field>span {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .field--row {
+    @apply grid gap-2.5 items-center justify-start;
+    grid-auto-flow: column;
+  }
+
+  .actions {
+    @apply flex flex-wrap items-center;
+    gap: 10px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply px-3 py-2 rounded-lg border;
+    border-color: var(--border);
+    background: var(--bg);
+    color: var(--text-h);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: color-mix(in oklab, var(--text) 65%, var(--text-h));
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-color: var(--accent);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center px-4 py-2.5 rounded-xl border no-underline;
+    border-color: var(--accent);
+    background: linear-gradient(180deg,
+        color-mix(in oklab, var(--accent) 92%, var(--bg)),
+        var(--accent));
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    transform: translateZ(0);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .btn.secondary {
+    border-color: var(--border);
+    background: var(--bg);
+    color: var(--text-h);
+  }
+
+  .btn.secondary:hover {
+    border-color: color-mix(in oklab, var(--border) 70%, var(--accent-border));
+    background: var(--social-bg);
+    transform: translateY(-1px);
+  }
+
+  .menu-btn {
+    display: none;
+    line-height: 1;
+  }
+
+  .btn:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  .btn:disabled {
+    @apply opacity-70;
+    transform: none;
+    cursor: not-allowed;
+  }
+
+  .muted {
+    color: var(--text);
+  }
+
+  .error {
+    @apply px-3 py-2 rounded-lg border;
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+  }
+
+  .success {
+    @apply px-3 py-2 rounded-lg border;
+    border-color: var(--border);
+    background: var(--social-bg);
+  }
+
+  .nav {
+    @apply flex gap-3;
+  }
+
+  .nav a {
+    @apply no-underline;
+    color: var(--text-h);
+  }
+
+  .tabs {
+    @apply flex gap-2;
+    flex-wrap: wrap;
+  }
+
+  .tabs--equal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 460px;
+  }
+
+  .tabs--equal .tab {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .tab {
+    @apply px-3 py-2 rounded-lg border;
+    border-color: var(--border);
+    background: var(--bg);
+    color: var(--text-h);
+    cursor: pointer;
+  }
+
+  .tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .tab.active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  .tab:disabled {
+    @apply opacity-60;
+    cursor: not-allowed;
+  }
+
+  .link {
+    @apply underline;
+    color: var(--accent);
+  }
+
+  .link:hover {
+    color: var(--accent-hover);
+  }
+
+  .auth {
+    @apply px-5 py-10 text-left;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .list ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .list li {
+    margin: 6px 0;
+  }
+
+  .loading {
+    @apply flex flex-col items-center justify-center;
+    gap: 14px;
+    padding: 24px 0;
+  }
+
+  .loading--fullscreen {
+    min-height: 60svh;
+  }
+
+  .loading__logo {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 96px;
+    height: 96px;
+  }
+
+  .loading__logo::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 3px solid var(--accent-border);
+    border-top-color: var(--accent);
+    border-right-color: transparent;
+    animation: loading-arc-spin 0.9s linear infinite;
+  }
+
+  .loading__img {
+    width: 72px;
+    height: 72px;
+    display: block;
+    animation: loading-logo-breathe 1.1s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  @keyframes loading-arc-spin {
+    0% {
+      transform: rotate(0deg);
+    }
+
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+
+    .loading__logo::before,
+    .loading__img {
+      animation: none;
+    }
+  }
+
+  @keyframes loading-logo-breathe {
+    0% {
+      transform: translateY(0) scale(1);
+      opacity: 0.85;
+    }
+
+    50% {
+      transform: translateY(-2px) scale(1.06);
+      opacity: 1;
+    }
+
+    100% {
+      transform: translateY(0) scale(1);
+      opacity: 0.85;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .topbar {
+      @apply flex-col items-start;
+      gap: 12px;
+    }
+
+    .topbar__right {
+      display: none;
+    }
+
+    .app-shell {
+      @apply flex-col;
+    }
+
+    .sidebar {
+      display: none;
+      width: 100%;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar.sidebar--open {
+      display: block;
+    }
+
+    .sidebar__nav {
+      @apply grid;
+    }
+
+    .sidebar__nav a {
+      padding: 8px 10px;
+    }
+
+    .content {
+      @apply px-4 py-5;
+    }
+
+    .menu-btn {
+      display: inline-flex;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .tabs,
+    .nav {
+      @apply flex-wrap;
+    }
+
+    .field--row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .kv-label {
+      min-width: 0;
+      width: 100%;
+    }
+  }
+
+  @media (min-width: 900px) {
+
+    .panel,
+    .card {
+      padding: 20px;
+    }
+  }
+}
