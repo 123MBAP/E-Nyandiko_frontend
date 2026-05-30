@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as deviceApi from '../../api/deviceApi';
 import * as agreementApi from '../../api/agreementApi';
@@ -32,20 +31,17 @@ function formatDate(value, lang = 'en-US') {
 
 function formatLocationParts(data) {
     if (!data) return '';
-
     const parts = [data.province, data.district, data.sector, data.cell, data.village].filter(Boolean);
     const extras = [
         data.noticeableName ? `Near ${data.noticeableName}` : null,
         data.houseName ? `House: ${data.houseName}` : null,
         data.floor ? `Floor: ${data.floor}` : null
     ].filter(Boolean);
-
     const base = parts.join(', ');
     const extra = extras.length ? ` (${extras.join(', ')})` : '';
     return (base || extra) ? `${base}${extra}`.trim() : (data.location || '');
 }
 
-/* ────────────────────────────────────────────────────────── */
 function mapDeviceFieldsToValues(fieldValues = []) {
     return fieldValues.reduce((acc, entry) => {
         const key = entry.deviceField?.key;
@@ -55,56 +51,62 @@ function mapDeviceFieldsToValues(fieldValues = []) {
     }, {});
 }
 
+function normalizeSearchPartyResult(result, searchTarget) {
+    if (searchTarget === 'SHOP') {
+        const businessName = result.businessName || result.user?.fullName || '';
+        return {
+            ...result,
+            fullName: businessName,
+            businessName,
+            email: result.user?.email || result.email || '',
+            phone: result.phone || result.user?.phone || '',
+            nationalId: result.user?.nationalId || '',
+            location: result.location || result.user?.location || '',
+            photoUrl: result.photoUrl || result.user?.photoUrl || null,
+            searchType: 'SHOP'
+        };
+    }
+
+    return {
+        ...result,
+        fullName: result.fullName || result.user?.fullName || '',
+        email: result.email || result.user?.email || '',
+        phone: result.phone || result.user?.phone || '',
+        nationalId: result.nationalId || result.user?.nationalId || '',
+        location: result.location || result.user?.location || '',
+        photoUrl: result.photoUrl || result.user?.photoUrl || null,
+        searchType: 'INDIVIDUAL'
+    };
+}
+
 function DeviceImageGallery({ images }) {
     const { t } = useTranslation();
-    const [lightbox, setLightbox] = useState(null); // url string or null
+    const [lightbox, setLightbox] = useState(null);
 
     if (!images || images.length === 0) return null;
 
     return (
-        <div className="mt-6 pt-6 border-t border-gray-200">
-            <h3 className="text-md font-semibold text-gray-900 mb-3">{t('sellerDeviceDetail.photos', 'Photos')}</h3>
-
-            {/* Thumbnails */}
-            <div className="flex gap-3 flex-wrap">
+        <div className="mt-5 pt-5 border-t border-gray-200">
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">{t('sellerDeviceDetail.photos', 'Photos')}</h3>
+            <div className="flex gap-2 flex-wrap">
                 {images.map((img) => (
                     <button
                         key={img.id}
                         type="button"
                         onClick={() => setLightbox(img.url)}
-                        className="w-24 h-24 rounded-lg overflow-hidden border border-gray-200 hover:border-blue-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-20 h-20 border border-gray-200 hover:border-gray-400 transition-colors focus:outline-none focus:border-gray-500 overflow-hidden"
                     >
-                        <img
-                            src={img.url}
-                            alt="Device"
-                            className="w-full h-full object-cover"
-                        />
+                        <img src={img.url} alt="Device" className="w-full h-full object-cover" />
                     </button>
                 ))}
             </div>
-
-            {/* Lightbox */}
             {lightbox && (
-                <div
-                    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-                    onClick={() => setLightbox(null)}
-                >
-                    <div
-                        className="relative max-w-3xl w-full"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setLightbox(null)}
-                            className="absolute -top-10 right-0 text-white text-sm hover:underline"
-                        >
+                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
+                    <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" onClick={() => setLightbox(null)} className="absolute -top-8 right-0 text-white text-xs hover:underline">
                             ✕ {t('common.close', 'Close')}
                         </button>
-                        <img
-                            src={lightbox}
-                            alt="Device enlarged"
-                            className="w-full max-h-[80vh] object-contain rounded-lg"
-                        />
+                        <img src={lightbox} alt="Device enlarged" className="w-full max-h-[80vh] object-contain" />
                     </div>
                 </div>
             )}
@@ -112,10 +114,6 @@ function DeviceImageGallery({ images }) {
     );
 }
 
-
-/* ────────────────────────────────────────────────────────── */
-/* Main page                                                  */
-/* ────────────────────────────────────────────────────────── */
 export default function SellerDeviceDetailPage() {
     const { t, i18n } = useTranslation();
     const { id } = useParams();
@@ -146,6 +144,8 @@ export default function SellerDeviceDetailPage() {
     const [clientSearchQuery, setClientSearchQuery] = useState('');
     const [clientSearchResults, setClientSearchResults] = useState([]);
     const [isSearchingClients, setIsSearchingClients] = useState(false);
+    const [clientSearchTarget, setClientSearchTarget] = useState('');
+    const [selectedClientType, setSelectedClientType] = useState('');
     const [selectedClient, setSelectedClient] = useState(null);
     const [shopSearchQuery, setShopSearchQuery] = useState('');
     const [shopSearchResults, setShopSearchResults] = useState([]);
@@ -228,20 +228,20 @@ export default function SellerDeviceDetailPage() {
         };
     }
 
-    function getMissingClientProfileFields(client) {
+    function getMissingClientProfileFields(client, clientType = 'INDIVIDUAL') {
         if (!client) return [];
 
         const missing = [];
-        if (!client.fullName) missing.push('full name');
+        if (!client.fullName && !client.businessName) missing.push(clientType === 'SHOP' ? 'business name' : 'full name');
         if (!client.email) missing.push('email address');
         if (!client.phone) missing.push('phone number');
-        if (!client.nationalId) missing.push('national ID');
         if (!client.location) missing.push('location');
-        if (!client.photoUrl) missing.push('profile image');
+        if (clientType !== 'SHOP' && !client.nationalId) missing.push('national ID');
+        if (clientType !== 'SHOP' && !client.photoUrl) missing.push('profile image');
         return missing;
     }
 
-    const selectedClientProfileIssues = getMissingClientProfileFields(selectedClient);
+    const selectedClientProfileIssues = getMissingClientProfileFields(selectedClient, selectedClientType);
 
     function normalizeValidationErrors(errors) {
         if (!errors) return null;
@@ -514,27 +514,28 @@ export default function SellerDeviceDetailPage() {
         });
     }, [isShop, sellerProfile, device?.status, pendingAgreement, isProfileIncomplete, navigate, location.pathname]);
 
-    useEffect(() => {
-        if (!clientSearchQuery || clientSearchQuery.trim().length === 0) {
+    async function handleClientSearch() {
+        if (!clientSearchTarget) return;
+
+        const query = clientSearchQuery.trim();
+        if (!query) {
             setClientSearchResults([]);
             return;
         }
 
-        const delayDebounceFn = setTimeout(async () => {
-            setIsSearchingClients(true);
-            try {
-                const res = await sellerApi.searchClients(clientSearchQuery);
-                setClientSearchResults(res.data || []);
-            } catch (err) {
-                console.error("Failed to search clients", err);
-                setClientSearchResults([]);
-            } finally {
-                setIsSearchingClients(false);
-            }
-        }, 500);
-
-        return () => clearTimeout(delayDebounceFn);
-    }, [clientSearchQuery]);
+        setIsSearchingClients(true);
+        try {
+            const res = clientSearchTarget === 'SHOP'
+                ? await sellerApi.searchShops(query)
+                : await sellerApi.searchClients(query);
+            setClientSearchResults((res.data || []).map((entry) => normalizeSearchPartyResult(entry, clientSearchTarget)));
+        } catch (err) {
+            console.error('Failed to search clients', err);
+            setClientSearchResults([]);
+        } finally {
+            setIsSearchingClients(false);
+        }
+    }
 
     useEffect(() => {
         if (!isIndividual || !shopSearchQuery || shopSearchQuery.trim().length === 0) {
@@ -598,6 +599,7 @@ export default function SellerDeviceDetailPage() {
             phone: owner.user?.phone || owner.phone || '',
             photoUrl: owner.user?.photoUrl || owner.photoUrl || null
         });
+        setSelectedClientType('INDIVIDUAL');
         setClientFullName(owner.user?.fullName || '');
         setClientNationalId(owner.user?.nationalId || '');
         setClientEmail(owner.user?.email || '');
@@ -613,9 +615,10 @@ export default function SellerDeviceDetailPage() {
         setSharedExchangeDeviceId(routeSharedExchangeDeviceId);
     }, [routeSharedExchangeDeviceId, id]);
 
-    function selectClient(client) {
+    function selectClient(client, clientType = client.searchType || 'INDIVIDUAL') {
         setSelectedClient(client);
-        setClientFullName(client.fullName || '');
+        setSelectedClientType(clientType);
+        setClientFullName(client.fullName || client.businessName || '');
         setClientNationalId(client.nationalId || '');
         setClientEmail(client.email || '');
         setClientLocation(client.location || '');
@@ -681,6 +684,8 @@ export default function SellerDeviceDetailPage() {
         setClientPhoto([]);
         setClientPhotoPreviews([]);
         setSelectedClient(null);
+        setSelectedClientType('');
+        setClientSearchTarget('');
         setClientSearchQuery('');
         setClientSearchResults([]);
         setSendAgreementEmail(false);
@@ -861,6 +866,10 @@ export default function SellerDeviceDetailPage() {
         }
     }
 
+
+     const inputClass = "w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-none focus:outline-none focus:border-gray-500";
+    const selectClass = "w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-none focus:outline-none focus:border-gray-500 bg-white";
+
     if (loading) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -869,73 +878,46 @@ export default function SellerDeviceDetailPage() {
         );
     }
 
+
     return (
         <div className="min-h-screen bg-gray-50">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Header */}
-                <div className="mb-6">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                {/* Header - Compact */}
+                <div className="mb-5">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div className="flex items-center gap-4">
-                            <Link
-                                to={backPath}
-                                className="inline-flex items-center text-gray-600 hover:text-gray-900"
-                            >
-                                <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                        <div className="flex items-center gap-3">
+                            <Link to={backPath} className="inline-flex items-center text-gray-500 hover:text-gray-700 text-xs">
+                                <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                                 </svg>
                                 {t('sellerDeviceDetail.back', 'Back')}
                             </Link>
-
-                            <h1 className="text-2xl font-bold text-gray-900">
+                            <h1 className="text-xl font-semibold text-gray-900">
                                 {device?.title || device?.deviceType?.name || t('sellerDeviceDetail.deviceDetails', 'Device Details')}
                             </h1>
                         </div>
 
                         <div className="sm:ml-4">
-                            <div className="bg-white rounded-lg border border-gray-200 p-2 flex items-center gap-2">
+                            <div className="inline-flex border border-gray-200 bg-white">
                                 {editMode ? (
                                     <>
-                                        <button
-                                            type="button"
-                                            onClick={handleSaveEdit}
-                                            disabled={editDeviceLoading}
-                                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700"
-                                        >
-                                            {editDeviceLoading ? t('common.loading', 'Saving...') : t('common.save', 'Save')}
+                                        <button type="button" onClick={handleSaveEdit} disabled={editDeviceLoading} className="px-3 py-1.5 text-xs font-medium bg-gray-900 text-white hover:bg-gray-800">
+                                            {editDeviceLoading ? 'Saving...' : t('common.save', 'Save')}
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleCancelEdit}
-                                            disabled={editDeviceLoading}
-                                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200"
-                                        >
+                                        <button type="button" onClick={handleCancelEdit} disabled={editDeviceLoading} className="px-3 py-1.5 text-xs font-medium border-l border-gray-200 text-gray-700 hover:bg-gray-50">
                                             {t('common.cancel', 'Cancel')}
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleDeleteDeviceDetail}
-                                            disabled={deleteDeviceLoading}
-                                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
-                                        >
-                                            {deleteDeviceLoading ? t('common.loading', 'Loading...') : t('common.delete', 'Delete')}
+                                        <button type="button" onClick={handleDeleteDeviceDetail} disabled={deleteDeviceLoading} className="px-3 py-1.5 text-xs font-medium border-l border-gray-200 text-red-600 hover:bg-red-50">
+                                            {deleteDeviceLoading ? 'Loading...' : t('common.delete', 'Delete')}
                                         </button>
                                     </>
                                 ) : (
                                     <>
-                                        <button
-                                            type="button"
-                                            onClick={handleStartEdit}
-                                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
-                                        >
+                                        <button type="button" onClick={handleStartEdit} className="px-3 py-1.5 text-xs font-medium border-r border-gray-200 text-gray-700 hover:bg-gray-50">
                                             {t('common.edit', 'Edit')}
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleDeleteDeviceDetail}
-                                            disabled={deleteDeviceLoading}
-                                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
-                                        >
-                                            {deleteDeviceLoading ? t('common.loading', 'Loading...') : t('common.delete', 'Delete')}
+                                        <button type="button" onClick={handleDeleteDeviceDetail} disabled={deleteDeviceLoading} className="px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">
+                                            {deleteDeviceLoading ? 'Loading...' : t('common.delete', 'Delete')}
                                         </button>
                                     </>
                                 )}
@@ -944,112 +926,69 @@ export default function SellerDeviceDetailPage() {
                     </div>
                 </div>
 
-                {error && !device && (
-                    <ErrorAlert message={error} />
-                )}
+                {error && !device && <ErrorAlert message={error} />}
 
                 {device && (
                     <>
-                        {/* Sold Status Banner */}
+                        {/* Sold Status Banner - Minimal */}
                         {device?.status === 'SOLD' && acceptedAgreementId && (
-                            <div className="mb-6 bg-blue-50 border-l-4 border-blue-400 p-4 rounded-md">
-                                <div className="flex items-center justify-between flex-wrap gap-4">
-                                    <div className="flex items-center">
-                                        <svg className="h-5 w-5 text-blue-400 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                            <div className="mb-5 border border-blue-200 bg-blue-50 p-3">
+                                <div className="flex items-center justify-between flex-wrap gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <svg className="h-4 w-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                                             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                                         </svg>
                                         <div>
-                                            <p className="text-sm font-medium text-blue-800">{t('sellerDeviceDetail.thisDeviceIsSold', 'This device is SOLD')}</p>
-                                            <p className="text-xs text-blue-600">{t('sellerDeviceDetail.viewAcceptedAgreement', 'View the accepted agreement document below.')}</p>
+                                            <p className="text-xs font-semibold text-blue-800">{t('sellerDeviceDetail.thisDeviceIsSold', 'This device is SOLD')}</p>
+                                            <p className="text-[10px] text-blue-600">{t('sellerDeviceDetail.viewAcceptedAgreement', 'View the accepted agreement document below.')}</p>
                                         </div>
                                     </div>
-                                    <Link
-                                        to={`/agreements/${acceptedAgreementId}/pdf`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center px-3 py-1.5 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
-                                    >
+                                    <Link to={`/agreements/${acceptedAgreementId}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center px-2.5 py-1 text-xs font-medium border border-blue-300 text-blue-700 bg-white hover:bg-blue-50">
                                         {t('sellerDeviceDetail.viewAgreement', 'View Agreement')}
-                                        <svg className="ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                        <svg className="ml-1 w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                                         </svg>
                                     </Link>
                                 </div>
                             </div>
                         )}
 
-                        {/* Pending Agreement Banner */}
+                        {/* Pending Agreement Banner - Minimal */}
                         {pendingAgreement && (
-                            <div className="mb-6 bg-orange-50 border-l-4 border-orange-400 p-4 rounded-md">
-                                <div className="flex items-center justify-between flex-wrap gap-4">
-                                    <div className="flex items-center">
-                                        <svg className="h-6 w-6 text-orange-400 mr-3 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <div className="mb-5 border border-yellow-200 bg-yellow-50 p-3">
+                                <div className="flex items-center justify-between flex-wrap gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <svg className="h-4 w-4 text-yellow-600 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
                                         <div>
-                                            <p className="text-sm font-bold text-orange-800 uppercase tracking-tight">{t('sellerDeviceDetail.approvalPending', 'Agreement Approval Pending')}</p>
-                                            <p className="text-xs text-orange-700">
-                                                {t('sellerDeviceDetail.waitingFor', 'Waiting for')} <span className="font-semibold">{pendingAgreement.buyer?.user?.fullName || t('sellerDeviceDetail.client', 'the client')}</span> {t('sellerDeviceDetail.toApprove', 'to approve this transaction.')}
+                                            <p className="text-xs font-semibold text-yellow-800">{t('sellerDeviceDetail.approvalPending', 'Agreement Approval Pending')}</p>
+                                            <p className="text-[10px] text-yellow-700">
+                                                {t('sellerDeviceDetail.waitingFor', 'Waiting for')} <span className="font-semibold">{pendingAgreement.buyer?.user?.fullName || 'the client'}</span> to approve.
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-3">
-                                        <Link
-                                            to={`/agreements/${pendingAgreement.id}/pdf`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center px-3 py-1.5 bg-white border border-orange-200 text-orange-700 text-sm rounded-md hover:bg-orange-100 transition-colors shadow-sm"
-                                        >
+                                    <div className="flex items-center gap-2">
+                                        <Link to={`/agreements/${pendingAgreement.id}/pdf`} target="_blank" className="px-2.5 py-1 text-xs font-medium border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
                                             {t('sellerDeviceDetail.viewDetails', 'View Details')}
                                         </Link>
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsCanceling(true)}
-                                            className="inline-flex items-center px-3 py-1.5 bg-orange-600 text-white text-sm rounded-md hover:bg-orange-700 transition-colors shadow-sm font-medium"
-                                        >
-                                            {t('sellerDeviceDetail.cancelAgreement', 'Cancel Agreement')}
+                                        <button type="button" onClick={() => setIsCanceling(true)} className="px-2.5 py-1 text-xs font-medium bg-yellow-600 text-white hover:bg-yellow-700">
+                                            {t('sellerDeviceDetail.cancelAgreement', 'Cancel')}
                                         </button>
                                     </div>
                                 </div>
 
-                                {/* Deletion Confirmation Card */}
                                 {isCanceling && (
-                                    <div className="mt-4 p-4 bg-white rounded-lg border border-orange-200 shadow-lg">
-                                        <div className="flex gap-4">
-                                            <div className="bg-red-100 p-2 rounded-full hidden sm:block">
-                                                <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                </svg>
-                                            </div>
+                                    <div className="mt-3 pt-3 border-t border-yellow-200">
+                                        <div className="flex gap-3">
+                                            <div className="bg-red-100 p-1.5"><svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></div>
                                             <div className="flex-1">
-                                                <h4 className="text-sm font-bold text-gray-900 mb-1">{t('sellerDeviceDetail.warningDeletion', 'Warning: Permanent Deletion')}</h4>
-                                                <p className="text-xs text-gray-600 leading-relaxed mb-4">
-                                                    {t('sellerDeviceDetail.deletionDesc', 'By canceling this agreement, all associated records, photos, and pending status will be deleted permanently. This will unlock the device for new transactions. This action cannot be undone.')}
-                                                </p>
+                                                <h4 className="text-xs font-bold text-gray-900 mb-0.5">Warning: Permanent Deletion</h4>
+                                                <p className="text-[10px] text-gray-600 leading-relaxed mb-3">This action cannot be undone.</p>
                                                 <div className="flex justify-end gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setIsCanceling(false)}
-                                                        className="px-3 py-1.5 text-xs text-gray-600 hover:text-gray-900 font-medium"
-                                                        disabled={deleteLoading}
-                                                    >
-                                                        {t('sellerDeviceDetail.keepAgreement', 'Keep Agreement')}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={handleCancelAgreement}
-                                                        className="px-4 py-1.5 bg-red-600 text-white text-xs rounded-md hover:bg-red-700 font-bold shadow-sm flex items-center gap-1"
-                                                        disabled={deleteLoading}
-                                                    >
-                                                        {deleteLoading ? (
-                                                            <>
-                                                                <svg className="animate-spin h-3 w-3 text-white" fill="none" viewBox="0 0 24 24">
-                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                                </svg>
-                                                                {t('sellerDeviceDetail.canceling', 'Canceling...')}
-                                                            </>
-                                                        ) : t('sellerDeviceDetail.yesDelete', 'Yes, Delete Agreement')}
+                                                    <button type="button" onClick={() => setIsCanceling(false)} className="px-2 py-1 text-[10px] text-gray-600 hover:text-gray-900">Keep</button>
+                                                    <button type="button" onClick={handleCancelAgreement} className="px-2 py-1 text-[10px] font-medium bg-red-600 text-white hover:bg-red-700">
+                                                        {deleteLoading ? 'Canceling...' : 'Delete'}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1059,56 +998,37 @@ export default function SellerDeviceDetailPage() {
                             </div>
                         )}
 
-                        {/* Device Details Card */}
-                        <div className="bg-white rounded-lg border border-gray-200 shadow-sm mb-6 overflow-hidden">
-                            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                                <h2 className="text-lg font-semibold text-gray-900">{t('sellerDeviceDetail.deviceInfo', 'Device Information')}</h2>
+                        {/* Device Details Card - Compact */}
+                        <div className="bg-white border border-gray-200 shadow-sm mb-5 overflow-hidden">
+                            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                                <h2 className="text-sm font-semibold text-gray-900">{t('sellerDeviceDetail.deviceInfo', 'Device Information')}</h2>
                             </div>
-                            <div className="p-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.type', 'Type')}</label>
-                                        <p className="text-gray-900">{device.deviceType?.name || '-'}</p>
+                                        <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-0.5">{t('sellerDeviceDetail.type', 'Type')}</label>
+                                        <p className="text-sm text-gray-900">{device.deviceType?.name || '-'}</p>
                                     </div>
-
                                     {editMode ? (
                                         <>
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.title', 'Title')}</label>
-                                                <input
-                                                    type="text"
-                                                    value={editForm.title}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, title: e.target.value }))}
-                                                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                                                />
+                                                <label className="block text-[10px] font-medium text-gray-400 mb-0.5">{t('sellerDeviceDetail.title', 'Title')}</label>
+                                                <input type="text" value={editForm.title} onChange={(e) => setEditForm(prev => ({ ...prev, title: e.target.value }))} className={inputClass} />
                                             </div>
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.price', 'Price')}</label>
-                                                <input
-                                                    type="number"
-                                                    value={editForm.price}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, price: e.target.value }))}
-                                                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                                                />
+                                                <label className="block text-[10px] font-medium text-gray-400 mb-0.5">{t('sellerDeviceDetail.price', 'Price')}</label>
+                                                <input type="number" value={editForm.price} onChange={(e) => setEditForm(prev => ({ ...prev, price: e.target.value }))} className={inputClass} />
                                             </div>
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.currency', 'Currency')}</label>
-                                                <select
-                                                    value={editForm.currency}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, currency: e.target.value }))}
-                                                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                                                >
+                                                <label className="block text-[10px] font-medium text-gray-400 mb-0.5">{t('sellerDeviceDetail.currency', 'Currency')}</label>
+                                                <select value={editForm.currency} onChange={(e) => setEditForm(prev => ({ ...prev, currency: e.target.value }))} className={selectClass}>
                                                     <option value="RWF">RWF</option>
                                                     <option value="USD">USD</option>
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.status', 'Status')}</label>
-                                                <select
-                                                    value={editForm.status}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, status: e.target.value }))}
-                                                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                                                >
+                                                <label className="block text-[10px] font-medium text-gray-400 mb-0.5">{t('sellerDeviceDetail.status', 'Status')}</label>
+                                                <select value={editForm.status} onChange={(e) => setEditForm(prev => ({ ...prev, status: e.target.value }))} className={selectClass}>
                                                     <option value="DRAFT">DRAFT</option>
                                                     <option value="ACTIVE">ACTIVE</option>
                                                     <option value="SOLD">SOLD</option>
@@ -1118,20 +1038,19 @@ export default function SellerDeviceDetailPage() {
                                     ) : (
                                         <>
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.title', 'Title')}</label>
-                                                <p className="text-gray-900">{device.title || '-'}</p>
+                                                <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-0.5">{t('sellerDeviceDetail.title', 'Title')}</label>
+                                                <p className="text-sm text-gray-900">{device.title || '-'}</p>
                                             </div>
                                             {device.createdAt && (
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.createdDate', 'Created Date')}</label>
-                                                    <p className="text-gray-900">{formatDate(device.createdAt, i18n.language)}</p>
+                                                    <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-0.5">{t('sellerDeviceDetail.createdDate', 'Created Date')}</label>
+                                                    <p className="text-sm text-gray-900">{formatDate(device.createdAt, i18n.language)}</p>
                                                 </div>
                                             )}
                                             {device.status && (
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-500 mb-1">{t('sellerDeviceDetail.status', 'Status')}</label>
-                                                    <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${device.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                                                        }`}>
+                                                    <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-0.5">{t('sellerDeviceDetail.status', 'Status')}</label>
+                                                    <span className={`inline-flex px-1.5 py-0.5 text-[10px] font-medium border ${device.status === 'ACTIVE' ? 'border-green-200 text-green-700 bg-green-50' : 'border-gray-200 text-gray-700 bg-gray-50'}`}>
                                                         {device.status}
                                                     </span>
                                                 </div>
@@ -1141,201 +1060,98 @@ export default function SellerDeviceDetailPage() {
                                 </div>
 
                                 {/* Device Specifications */}
-                                <div className="mt-6 pt-6 border-t border-gray-200">
-                                    <h3 className="text-md font-semibold text-gray-900 mb-4">{t('sellerDeviceDetail.deviceSpecs', 'Device Specifications')}</h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="mt-5 pt-5 border-t border-gray-200">
+                                    <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('sellerDeviceDetail.deviceSpecs', 'Device Specifications')}</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {(device.fieldValues || []).map((fv) => (
                                             <div key={fv.id} className="border-b border-gray-100 pb-2">
-                                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">
+                                                <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-0.5">
                                                     {fv.deviceField?.label || fv.deviceField?.key}
                                                 </label>
                                                 {editMode ? (
-                                                    <input
-                                                        type="text"
-                                                        value={editForm.fieldValues[fv.deviceField?.key || fv.id] ?? ''}
-                                                        onChange={(e) => setFieldValue(fv.deviceField?.key || fv.id, e.target.value)}
-                                                        className="w-full px-2 py-1 border border-gray-300 rounded-md"
-                                                    />
+                                                    <input type="text" value={editForm.fieldValues[fv.deviceField?.key || fv.id] ?? ''} onChange={(e) => setFieldValue(fv.deviceField?.key || fv.id, e.target.value)} className={inputClass} />
                                                 ) : (
-                                                    <p className="text-gray-900">{formatFieldValue(fv.value)}</p>
+                                                    <p className="text-sm text-gray-900">{formatFieldValue(fv.value)}</p>
                                                 )}
                                             </div>
                                         ))}
-                                        {(device.fieldValues || []).length === 0 && (
-                                            <p className="text-gray-500 text-sm">{t('sellerDeviceDetail.noSpecs', 'No specifications available')}</p>
-                                        )}
+                                        {(device.fieldValues || []).length === 0 && <p className="text-xs text-gray-500">{t('sellerDeviceDetail.noSpecs', 'No specifications available')}</p>}
                                     </div>
                                 </div>
 
-                                {/* ── Image Gallery ── */}
-                                <DeviceImageGallery images={device.images} t={t} />
+                                <DeviceImageGallery images={device.images} />
                             </div>
                         </div>
 
-                        {/* Create Agreement — incomplete profile warning */}
+                        {/* Profile Incomplete Warning - Minimal */}
                         {device?.status !== 'SOLD' && !pendingAgreement && isProfileIncomplete && (
-                            <div className="bg-amber-50 border border-amber-300 rounded-lg p-6 shadow-sm">
-                                <div className="flex items-start gap-4">
-                                    <div className="shrink-0 bg-amber-100 rounded-full p-2">
-                                        <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <div className="mb-5 border border-yellow-200 bg-yellow-50 p-4">
+                                <div className="flex items-start gap-3">
+                                    <div className="bg-yellow-100 border border-yellow-200 p-1.5">
+                                        <svg className="w-4 h-4 text-yellow-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                                         </svg>
                                     </div>
                                     <div className="flex-1">
-                                        <h3 className="text-base font-semibold text-amber-800 mb-1">{t('sellerDeviceDetail.completeProfile', 'Complete Your Profile First')}</h3>
-                                        <p className="text-sm text-amber-700 mb-4">
-                                            {t(
-                                                'sellerDeviceDetail.completeProfileDesc',
-                                                'You need to complete your seller profile before creating an agreement. Please provide your Business Name, Phone Number, and full Location (Province, District, Sector, Cell, Village).'
-                                            )}
-                                        </p>
-                                        <div className="flex flex-wrap gap-2 mb-5">
-                                            {!sellerProfile?.businessName && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.businessNameMissing', 'Business Name missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.phone && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.phoneNumberMissing', 'Phone Number missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.province && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.provinceMissing', 'Province missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.district && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.districtMissing', 'District missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.sector && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.sectorMissing', 'Sector missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.cell && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.cellMissing', 'Cell missing')}
-                                                </span>
-                                            )}
-                                            {!sellerProfile?.village && (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                                                    ✗ {t('sellerDeviceDetail.villageMissing', 'Village missing')}
-                                                </span>
-                                            )}
+                                        <h3 className="text-sm font-semibold text-yellow-800 mb-0.5">{t('sellerDeviceDetail.completeProfile', 'Complete Your Profile First')}</h3>
+                                        <p className="text-[10px] text-yellow-700 mb-3">Complete your seller profile before creating an agreement.</p>
+                                        <div className="flex flex-wrap gap-1.5 mb-3">
+                                            {!sellerProfile?.businessName && <span className="inline-flex px-1.5 py-0.5 text-[10px] font-medium border border-yellow-200 text-yellow-700 bg-yellow-100">Missing Business Name</span>}
+                                            {!sellerProfile?.phone && <span className="inline-flex px-1.5 py-0.5 text-[10px] font-medium border border-yellow-200 text-yellow-700 bg-yellow-100">Missing Phone</span>}
+                                            {!sellerProfile?.province && <span className="inline-flex px-1.5 py-0.5 text-[10px] font-medium border border-yellow-200 text-yellow-700 bg-yellow-100">Missing Location</span>}
                                         </div>
-                                        <Link
-                                            to="/profile"
-                                            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors shadow-sm"
-                                        >
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                        <Link to="/profile" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-yellow-700 text-white hover:bg-yellow-800">
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                             </svg>
-                                            {t('sellerDeviceDetail.goToProfile', 'Go to Profile Settings')}
+                                            {t('sellerDeviceDetail.goToProfile', 'Go to Profile')}
                                         </Link>
                                     </div>
                                 </div>
                             </div>
                         )}
 
+                        {/* Exchange Access Section for Individuals - Minimal */}
                         {isIndividual && device?.status !== 'SOLD' && !pendingAgreement && (
-                            <div className="mb-6 bg-emerald-50 border border-emerald-200 rounded-lg shadow-sm overflow-visible">
-                                <div className="px-6 py-4 border-b border-emerald-200 bg-emerald-100/70">
-                                    <h2 className="text-lg font-semibold text-emerald-900">
-                                        {t('sellerDeviceDetail.exchangeProvideAccess', 'Exchange & Provide Access')}
-                                    </h2>
-                                    <p className="text-sm text-emerald-700 mt-1">
-                                        {t('sellerDeviceDetail.exchangeProvideAccessDesc', 'Search for the shop you want to exchange with, then grant access so the shop can use this device in an exchange contract.')}
-                                    </p>
+                            <div className="mb-5 border border-gray-200 bg-white shadow-sm overflow-hidden">
+                                <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                                    <h2 className="text-sm font-semibold text-gray-900">{t('sellerDeviceDetail.exchangeProvideAccess', 'Exchange Access')}</h2>
+                                    <p className="text-[10px] text-gray-500 mt-0.5">Grant a shop access to use this device in an exchange.</p>
                                 </div>
-
-                                <div className="p-6">
+                                <div className="p-4">
                                     {currentExchangeAccess && (
-                                        <div className="mb-4 rounded-lg border border-emerald-200 bg-white p-4">
-                                            <p className="text-sm font-medium text-gray-900">
-                                                {t('sellerDeviceDetail.currentExchangeShop', 'Current shop with access')}
-                                            </p>
-                                            <p className="text-sm text-gray-700 mt-1">
-                                                {currentExchangeAccess.businessName || currentExchangeAccess.user?.fullName || '-'}
-                                            </p>
-                                            <p className="text-xs text-gray-500 mt-1">
-                                                {currentExchangeAccess.user?.email || currentExchangeAccess.phone || currentExchangeAccess.location || ''}
-                                            </p>
-
-                                            <div className="mt-3 flex items-center justify-between gap-3">
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                    {t('sellerDeviceDetail.alreadyGranted', 'Granted')}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleRevokeExchangeAccess}
-                                                    disabled={revokeAccessLoading}
-                                                    className="px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-60"
-                                                >
-                                                    {revokeAccessLoading ? t('common.loading', 'Loading...') : t('sellerDeviceDetail.cancelGrant', 'Cancel grant')}
+                                        <div className="mb-3 border border-gray-200 bg-gray-50 p-3">
+                                            <p className="text-xs font-medium text-gray-900">Current shop with access</p>
+                                            <p className="text-xs text-gray-700 mt-0.5">{currentExchangeAccess.businessName || currentExchangeAccess.user?.fullName || '-'}</p>
+                                            <div className="mt-2 flex items-center justify-between gap-2">
+                                                <span className="inline-flex px-1.5 py-0.5 text-[10px] font-medium border border-gray-200 text-gray-700 bg-gray-100">Granted</span>
+                                                <button type="button" onClick={handleRevokeExchangeAccess} disabled={revokeAccessLoading} className="px-2 py-1 text-[10px] font-medium bg-red-600 text-white hover:bg-red-700">
+                                                    {revokeAccessLoading ? 'Revoking...' : 'Revoke Access'}
                                                 </button>
                                             </div>
                                         </div>
                                     )}
-
-                                    {grantAccessSuccess && (
-                                        <div className="mb-4 bg-green-50 border-l-4 border-green-400 p-4 rounded-md">
-                                            <p className="text-sm text-green-700">{grantAccessSuccess}</p>
-                                        </div>
-                                    )}
-
                                     {!isGranted ? (
                                         <div className="relative">
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                {t('sellerDeviceDetail.searchShop', 'Search Shop')}
-                                            </label>
+                                            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Search Shop</label>
                                             <div className="relative">
-                                                <input
-                                                    type="text"
-                                                    placeholder={t('sellerDeviceDetail.searchShopPlaceholder', 'Search by shop name, owner name, email, or phone...')}
-                                                    value={shopSearchQuery}
-                                                    onChange={(e) => setShopSearchQuery(e.target.value)}
-                                                    className="w-full px-3 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent bg-white"
-                                                />
-                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                    <svg className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
-                                                        <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                                                <input type="text" placeholder="Search by shop name, email, or phone..." value={shopSearchQuery} onChange={(e) => setShopSearchQuery(e.target.value)} className={`${inputClass} pl-7`} />
+                                                <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+                                                    <svg className="h-3.5 w-3.5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fillRule="evenodd" d="M8 4a4 4 0 100 8a4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
                                                     </svg>
                                                 </div>
-                                                {isSearchingShops && (
-                                                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                                                        <svg className="animate-spin h-5 w-5 text-emerald-500" viewBox="0 0 24 24" fill="none">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                    </div>
-                                                )}
                                             </div>
-
                                             {shopSearchResults.length > 0 && (
-                                                <div className="absolute z-50 mt-1 w-full bg-white shadow-lg max-h-72 rounded-md py-1 ring-1 ring-black ring-opacity-5 overflow-auto">
+                                                <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 max-h-60 overflow-auto">
                                                     {shopSearchResults.map((shop) => (
-                                                        <div
-                                                            key={shop.id}
-                                                            className="px-3 py-3 border-b border-gray-100 last:border-0 flex items-center justify-between gap-4"
-                                                        >
+                                                        <div key={shop.id} className="px-3 py-2 border-b border-gray-100 last:border-0 flex items-center justify-between gap-3">
                                                             <div>
-                                                                <p className="text-sm font-medium text-gray-900">
-                                                                    {shop.businessName || shop.user?.fullName}
-                                                                </p>
-                                                                <p className="text-xs text-gray-500 mt-1">
-                                                                    {shop.user?.email || shop.phone || shop.location || ''}
-                                                                </p>
+                                                                <p className="text-xs font-medium text-gray-900">{shop.businessName || shop.user?.fullName}</p>
+                                                                <p className="text-[10px] text-gray-500">{shop.user?.email || shop.phone || ''}</p>
                                                             </div>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleGrantExchangeAccess(shop.id)}
-                                                                disabled={grantAccessLoading}
-                                                                className="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60"
-                                                            >
-                                                                {grantAccessLoading ? t('common.loading', 'Loading...') : t('sellerDeviceDetail.grantAccess', 'Grant Access')}
+                                                            <button type="button" onClick={() => handleGrantExchangeAccess(shop.id)} disabled={grantAccessLoading} className="px-2 py-1 text-[10px] font-medium bg-gray-900 text-white hover:bg-gray-800">
+                                                                {grantAccessLoading ? 'Loading...' : 'Grant Access'}
                                                             </button>
                                                         </div>
                                                     ))}
@@ -1343,214 +1159,139 @@ export default function SellerDeviceDetailPage() {
                                             )}
                                         </div>
                                     ) : (
-                                        <p className="mt-2 text-xs text-emerald-800">
-                                            {t('sellerDeviceDetail.grantLocked', 'This device is already granted. Cancel the grant to grant to another shop.')}
-                                        </p>
+                                        <p className="text-[10px] text-gray-500">Cancel current grant to grant to another shop.</p>
                                     )}
                                 </div>
                             </div>
                         )}
 
-                        {/* Create Agreement Form */}
+                        {/* Create Agreement Form - Compact */}
                         {device?.status !== 'SOLD' && !pendingAgreement && !isProfileIncomplete && !(isIndividual && isGranted) && (
-                            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                                <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                                    <h2 className="text-lg font-semibold text-gray-900">{t('sellerDeviceDetail.createAgreement', 'Create Agreement')}</h2>
-                                    <p className="text-sm text-gray-500 mt-1">{t('sellerDeviceDetail.fillDetails', 'Fill in the details to create a new agreement')}</p>
+                            <div className="bg-white border border-gray-200 shadow-sm overflow-hidden">
+                                <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                                    <h2 className="text-sm font-semibold text-gray-900">{t('sellerDeviceDetail.createAgreement', 'Create Agreement')}</h2>
+                                    <p className="text-[10px] text-gray-500 mt-0.5">Fill in the details to create a new agreement</p>
                                 </div>
 
-                                <div className="p-6">
-                                    <div className={`mb-6 rounded-lg border p-4 ${actionBanner.tone === 'purple'
-                                        ? 'border-purple-200 bg-purple-50'
-                                        : actionBanner.tone === 'blue'
-                                            ? 'border-blue-200 bg-blue-50'
-                                            : 'border-emerald-200 bg-emerald-50'
-                                        }`}>
-                                        <p className={`text-xs font-semibold uppercase tracking-wide mb-1 ${actionBanner.tone === 'purple'
-                                            ? 'text-purple-700'
-                                            : actionBanner.tone === 'blue'
-                                                ? 'text-blue-700'
-                                                : 'text-emerald-700'
-                                            }`}>
+                                <div className="p-4">
+                                    {/* Action Banner */}
+                                    <div className={`mb-4 border p-3 ${actionBanner.tone === 'purple' ? 'border-purple-200 bg-purple-50' : actionBanner.tone === 'blue' ? 'border-blue-200 bg-blue-50' : 'border-gray-200 bg-gray-50'}`}>
+                                        <p className={`text-[10px] font-semibold uppercase tracking-wide mb-0.5 ${actionBanner.tone === 'purple' ? 'text-purple-700' : actionBanner.tone === 'blue' ? 'text-blue-700' : 'text-gray-700'}`}>
                                             {actionBanner.title}
                                         </p>
-                                        <p className="text-sm text-gray-800">
-                                            {actionBanner.message}
-                                        </p>
+                                        <p className="text-xs text-gray-800">{actionBanner.message}</p>
                                     </div>
 
-                                    <form onSubmit={onSubmit} className="space-y-5">
+                                    <form onSubmit={onSubmit} className="space-y-4">
+                                        {/* Granted/Shared Device Section */}
                                         {(isShop && mode === 'EXCHANGE') || (isShop && mode === 'BUY' && selectedSharedExchangeDevice) ? (
-                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200 shadow-sm">
-                                                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+                                            <div className="border border-gray-200 bg-gray-50 p-3">
+                                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                                                     <div>
-                                                        <h3 className="text-md font-semibold text-purple-900">
-                                                            {mode === 'EXCHANGE'
-                                                                ? t('sellerDeviceDetail.selectGrantedDevice', 'Select Granted Customer Device')
-                                                                : t('sellerDeviceDetail.selectedSharedDevice', 'Selected Shared Device')}
+                                                        <h3 className="text-sm font-semibold text-gray-900">
+                                                            {mode === 'EXCHANGE' ? 'Select Granted Customer Device' : 'Selected Shared Device'}
                                                         </h3>
-                                                        <p className="text-xs text-purple-600 mt-1">
-                                                            {mode === 'EXCHANGE'
-                                                                ? t('sellerDeviceDetail.selectGrantedDeviceDesc', 'Choose the individual device that was shared with your shop for this exchange.')
-                                                                : t('sellerDeviceDetail.selectedSharedDeviceDesc', 'The shared customer device will be used to prefill buyer information for this purchase.')}
+                                                        <p className="text-[10px] text-gray-500 mt-0.5">
+                                                            {mode === 'EXCHANGE' ? 'Choose the individual device shared with your shop.' : 'The shared device will prefill buyer information.'}
                                                         </p>
                                                     </div>
-                                                    {mode === 'EXCHANGE' && sharedExchangeLoading && (
-                                                        <span className="text-xs text-purple-700">
-                                                            {t('sellerDeviceDetail.loadingGrantedDevices', 'Loading granted devices...')}
-                                                        </span>
-                                                    )}
                                                 </div>
 
                                                 {mode === 'EXCHANGE' && (
                                                     <>
                                                         {grantedDeviceTypeOptions.length > 0 && (
-                                                            <div className="mb-4">
-                                                                <label className="block text-sm font-medium text-purple-900 mb-2">
-                                                                    {t('sellerDeviceDetail.filterByDeviceType', 'Filter by device type')}
-                                                                </label>
-                                                                <select
-                                                                    value={selectedGrantedDeviceTypeId}
-                                                                    onChange={(e) => setSelectedGrantedDeviceTypeId(e.target.value)}
-                                                                    className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
-                                                                >
-                                                                    <option value="">{t('sellerDeviceDetail.allDeviceTypes', 'All device types')}</option>
-                                                                    {grantedDeviceTypeOptions.map((typeOption) => (
-                                                                        <option key={typeOption.id} value={typeOption.id}>
-                                                                            {typeOption.name}
-                                                                        </option>
-                                                                    ))}
+                                                            <div className="mb-3">
+                                                                <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Filter by type</label>
+                                                                <select value={selectedGrantedDeviceTypeId} onChange={(e) => setSelectedGrantedDeviceTypeId(e.target.value)} className={selectClass}>
+                                                                    <option value="">All types</option>
+                                                                    {grantedDeviceTypeOptions.map((typeOption) => <option key={typeOption.id} value={typeOption.id}>{typeOption.name}</option>)}
                                                                 </select>
                                                             </div>
                                                         )}
-
-                                                        <select
-                                                            value={sharedExchangeDeviceId}
-                                                            onChange={(e) => setSharedExchangeDeviceId(e.target.value)}
-                                                            className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
-                                                        >
-                                                            <option value="">{t('sellerDeviceDetail.selectGrantedDeviceOption', 'Select a granted device')}</option>
+                                                        <select value={sharedExchangeDeviceId} onChange={(e) => setSharedExchangeDeviceId(e.target.value)} className={`${selectClass} mb-2`}>
+                                                            <option value="">Select a granted device</option>
                                                             {filteredGrantedExchangeDevices.map((entry) => (
                                                                 <option key={entry.device?.id} value={entry.device?.id}>
                                                                     {(entry.device?.title || entry.device?.deviceType?.name || 'Device')} - {entry.device?.owner?.user?.fullName || entry.device?.owner?.businessName || 'Owner'}
                                                                 </option>
                                                             ))}
                                                         </select>
-
-                                                        {!sharedExchangeLoading && sharedExchangeDevices.length === 0 && (
-                                                            <p className="text-sm text-purple-700 mt-3">
-                                                                {t('sellerDeviceDetail.noGrantedDevices', 'No individual devices have been granted to your shop for exchange yet.')}
-                                                            </p>
-                                                        )}
-
-                                                        {!sharedExchangeLoading &&
-                                                            sharedExchangeDevices.length > 0 &&
-                                                            selectedGrantedDeviceTypeId &&
-                                                            filteredGrantedExchangeDevices.length === 0 && (
-                                                                <p className="text-sm text-purple-700 mt-3">
-                                                                    {t('sellerDeviceDetail.noGrantedDevicesForType', 'No granted devices found for the selected type.')}
-                                                                </p>
-                                                            )}
                                                     </>
                                                 )}
 
                                                 {selectedSharedExchangeDevice && (
-                                                    <div className="mt-4 rounded-lg bg-white border border-purple-200 p-4">
-                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                                    <div className="mt-3 border border-gray-200 bg-white p-3">
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                                             <div>
-                                                                <p className="font-medium text-gray-900">{t('sellerDeviceDetail.customerOwner', 'Customer')}</p>
-                                                                <p className="text-gray-700 mt-1">{selectedSharedExchangeDevice.owner?.user?.fullName || '-'}</p>
-                                                                <p className="text-gray-500">{selectedSharedExchangeDevice.owner?.user?.email || '-'}</p>
+                                                                <p className="font-medium text-gray-900">Customer</p>
+                                                                <p className="text-gray-700 mt-0.5">{selectedSharedExchangeDevice.owner?.user?.fullName || '-'}</p>
                                                             </div>
                                                             <div>
-                                                                <p className="font-medium text-gray-900">{t('sellerDeviceDetail.customerDevice', 'Granted Device')}</p>
-                                                                <p className="text-gray-700 mt-1">{selectedSharedExchangeDevice.title || selectedSharedExchangeDevice.deviceType?.name || '-'}</p>
-                                                                <p className="text-gray-500">{selectedSharedExchangeDevice.deviceType?.name || '-'}</p>
+                                                                <p className="font-medium text-gray-900">Granted Device</p>
+                                                                <p className="text-gray-700 mt-0.5">{selectedSharedExchangeDevice.title || selectedSharedExchangeDevice.deviceType?.name || '-'}</p>
                                                             </div>
                                                         </div>
-
-                                                        {(selectedSharedExchangeDevice.fieldValues || []).length > 0 && (
-                                                            <div className="mt-4">
-                                                                <p className="font-medium text-gray-900 mb-2">{t('sellerDeviceDetail.grantedDeviceSpecs', 'Granted Device Details')}</p>
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                                    {selectedSharedExchangeDevice.fieldValues.map((entry) => (
-                                                                        <div key={entry.id} className="rounded border border-gray-200 p-3 bg-gray-50">
-                                                                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                                                                                {entry.deviceField?.label || entry.deviceField?.key}
-                                                                            </p>
-                                                                            <p className="text-sm text-gray-900 mt-1">{formatFieldValue(entry.value)}</p>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            </div>
-                                                        )}
-
                                                         <DeviceImageGallery images={selectedSharedExchangeDevice.images} />
                                                     </div>
                                                 )}
-
                                             </div>
                                         ) : null}
 
-                                        {/* Client Information */}
-                                        <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                                            <div className="flex justify-between items-center mb-4">
-                                                <h3 className="text-md font-semibold text-gray-900">{t('sellerDeviceDetail.clientInfo', 'Client Information')}</h3>
-                                            </div>
-
-                                        <div className="mb-6 relative">
-                                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                    {t('sellerDeviceDetail.searchClient', 'Search Existing Client')}
-                                                </label>
+                                        {/* Client Information Section */}
+                                        <div className="border border-gray-200 bg-gray-50 p-3">
+                                            <h3 className="text-sm font-semibold text-gray-900 mb-2">Client Information</h3>
+                                            <div className="mb-3 relative">
+                                                <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Search Existing Client</label>
+                                                <select value={clientSearchTarget} onChange={(e) => {
+                                                    const nextTarget = e.target.value;
+                                                    setClientSearchTarget(nextTarget);
+                                                    setSelectedClient(null);
+                                                    setSelectedClientType('');
+                                                    setClientFullName('');
+                                                    setClientNationalId('');
+                                                    setClientEmail('');
+                                                    setClientLocation('');
+                                                    setClientSearchQuery('');
+                                                    setClientSearchResults([]);
+                                                    setSubmitWarning(null);
+                                                    setSendAgreementEmail(false);
+                                                    setClientPhoto([]);
+                                                    setClientPhotoPreviews([]);
+                                                }} className={`${selectClass} mb-2`}>
+                                                    <option value="">Select individual or shop</option>
+                                                    <option value="INDIVIDUAL">Individual</option>
+                                                    <option value="SHOP">Shop</option>
+                                                </select>
                                                 <div className="relative">
-                                                    <input
-                                                        type="text"
-                                                        placeholder="Search by name, ID, or phone..."
-                                                        value={clientSearchQuery}
-                                                        onChange={(e) => setClientSearchQuery(e.target.value)}
-                                                        className="w-full px-3 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                                                    />
-                                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                        <svg className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                                                    <input type="text" placeholder={clientSearchTarget ? (clientSearchTarget === 'SHOP' ? 'Search by shop name, email, or phone...' : 'Search by name, ID, or phone...') : 'Select a search type first'} value={clientSearchQuery} onChange={(e) => {
+                                                        setClientSearchQuery(e.target.value);
+                                                        setClientSearchResults([]);
+                                                    }} onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault();
+                                                            handleClientSearch();
+                                                        }
+                                                    }} disabled={!clientSearchTarget} className={`${inputClass} pl-7 pr-10 ${!clientSearchTarget ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                                                    <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+                                                        <svg className="h-3.5 w-3.5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
                                                             <path fillRule="evenodd" d="M8 4a4 4 0 100 8a4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
                                                         </svg>
                                                     </div>
-                                                    {isSearchingClients && (
-                                                        <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                                                            <svg className="animate-spin h-5 w-5 text-blue-500" viewBox="0 0 24 24" fill="none">
-                                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                            </svg>
-                                                        </div>
-                                                    )}
+                                                    <button type="button" onClick={handleClientSearch} disabled={!clientSearchTarget || !clientSearchQuery.trim() || isSearchingClients} className="absolute inset-y-0 right-0 px-2 flex items-center text-gray-500 hover:text-gray-900 disabled:text-gray-300">
+                                                        <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                                            <path d="M8.5 4a4.5 4.5 0 103.08 7.79l3.31 3.31a1 1 0 001.42-1.42l-3.31-3.31A4.5 4.5 0 008.5 4zm-2.5 4.5a2.5 2.5 0 115 0 2.5 2.5 0 01-5 0z" />
+                                                        </svg>
+                                                    </button>
                                                 </div>
-
                                                 {clientSearchResults.length > 0 && (
-                                                    <div className="absolute z-50 mt-1 w-full bg-white shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
+                                                    <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 max-h-60 overflow-auto">
                                                         {clientSearchResults.map((client) => (
-                                                            <div
-                                                                key={client.id}
-                                                                onClick={() => selectClient(client)}
-                                                                className="cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-blue-50 transition-colors border-b border-gray-100 last:border-0"
-                                                            >
-                                                                <div className="flex items-center">
-                                                                    {client.photoUrl ? (
-                                                                        <img src={client.photoUrl} alt="" className="h-10 w-10 rounded-full object-cover mr-3 bg-gray-100 border" />
-                                                                    ) : (
-                                                                        <div className="h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold mr-3 border border-blue-200">
-                                                                            {client.fullName.charAt(0).toUpperCase()}
-                                                                        </div>
-                                                                    )}
-                                                                    <div className="flex flex-col">
-                                                                        <span className="block font-medium text-gray-900">{client.fullName}</span>
-                                                                        <span className="block text-xs text-gray-500">
-                                                                            {client.nationalId ? `ID: ${client.nationalId}` : client.email}
-                                                                        </span>
-                                                                        <span className="block text-xs text-gray-500">
-                                                                                {client.phone ? `Phone: ${client.phone}` : ''}
-                                                                                {client.phone && client.location ? ' • ' : ''}
-                                                                                {client.location ? `Location: ${client.location}` : ''}
-                                                                        </span>
+                                                            <div key={client.id} onClick={() => selectClient(client, client.searchType)} className="cursor-pointer py-2 px-3 hover:bg-gray-50 border-b border-gray-100 last:border-0">
+                                                                <div className="flex items-center gap-2">
+                                                                    {client.photoUrl ? <img src={client.photoUrl} alt="" className="h-8 w-8 object-cover border border-gray-200" /> : <div className="h-8 w-8 bg-gray-200 text-gray-700 flex items-center justify-center text-xs font-medium border border-gray-200">{client.fullName.charAt(0).toUpperCase()}</div>}
+                                                                    <div>
+                                                                        <p className="text-xs font-medium text-gray-900">{client.fullName}</p>
+                                                                        <p className="text-[10px] text-gray-500">{client.email}</p>
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -1560,426 +1301,152 @@ export default function SellerDeviceDetailPage() {
                                             </div>
 
                                             {selectedClient ? (
-                                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                                                    <div className="flex items-start gap-4">
-                                                        <div className="shrink-0">
-                                                            {selectedClient.photoUrl ? (
-                                                                <img src={selectedClient.photoUrl} alt="" className="h-14 w-14 rounded-full object-cover border border-blue-200 bg-white" />
-                                                            ) : (
-                                                                <div className="h-14 w-14 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold border border-blue-200">
-                                                                    {selectedClient.fullName?.charAt(0)?.toUpperCase() || '?'}
-                                                                </div>
-                                                            )}
+                                                <div className="border border-gray-200 bg-white p-3">
+                                                    <div className="flex items-start gap-3">
+                                                        <div>
+                                                            {selectedClient.photoUrl ? <img src={selectedClient.photoUrl} alt="" className="h-10 w-10 object-cover border border-gray-200" /> : <div className="h-10 w-10 bg-gray-200 text-gray-700 flex items-center justify-center text-sm font-medium border border-gray-200">{selectedClient.fullName?.charAt(0)?.toUpperCase() || '?'}</div>}
                                                         </div>
-                                                        <div className="min-w-0 flex-1 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                                                            <div>
-                                                                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">{t('sellerDeviceDetail.fullName', 'Full Name')}</p>
-                                                                <p className="text-gray-900 font-medium wrap-break-word">{clientFullName || '-'}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">{t('sellerDeviceDetail.nationalId', 'National ID')}</p>
-                                                                <p className="text-gray-900 wrap-break-word">{clientNationalId || '-'}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">{t('sellerDeviceDetail.phoneNumber', 'Phone Number')}</p>
-                                                                <p className="text-gray-900 wrap-break-word">{selectedClient.phone || '-'}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">{t('sellerDeviceDetail.location', 'Location')}</p>
-                                                                <p className="text-gray-900 wrap-break-word">{clientLocation || '-'}</p>
-                                                            </div>
-                                                            {selectedClient?.phone && selectedClient?.location && (
-                                                                <div className="md:col-span-2 rounded-md border border-blue-200 bg-white px-3 py-2 text-xs text-blue-800">
-                                                                    {t('sellerDeviceDetail.clientHasFullDetails', 'Registered client phone and location are available for this agreement.')}
-                                                                </div>
-                                                            )}
-                                                            <div>
-                                                                <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold">{t('login.emailLabel', 'Email address')}</p>
-                                                                <p className="text-gray-900 wrap-break-word">{clientEmail || '-'}</p>
-                                                            </div>
+                                                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                                            <div><p className="text-[10px] text-gray-400 uppercase tracking-wider">Full Name</p><p className="text-gray-900 font-medium">{clientFullName || '-'}</p></div>
+                                                            <div><p className="text-[10px] text-gray-400 uppercase tracking-wider">Email</p><p className="text-gray-900">{clientEmail || '-'}</p></div>
+                                                            <div><p className="text-[10px] text-gray-400 uppercase tracking-wider">Phone</p><p className="text-gray-900">{selectedClient.phone || '-'}</p></div>
+                                                            <div><p className="text-[10px] text-gray-400 uppercase tracking-wider">Location</p><p className="text-gray-900">{clientLocation || '-'}</p></div>
                                                         </div>
                                                     </div>
-
-                                                    {selectedClientProfileIssues.length > 0 && (
-                                                        <MessageAlert
-                                                            variant="warning"
-                                                            className="mt-4"
-                                                            title={t('sellerDeviceDetail.clientProfileIncomplete', 'Client profile incomplete')}
-                                                            messages={[
-                                                                t('sellerDeviceDetail.clientProfileMustBeComplete', 'Please ensure the client profile information is fully completed before creating the agreement.'),
-                                                                `Missing: ${selectedClientProfileIssues.join(', ')}`
-                                                            ]}
-                                                        />
-                                                    )}
 
                                                     <div className="mt-3">
-                                                        <label className="inline-flex items-center gap-2 text-sm text-gray-700">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={sendAgreementEmail}
-                                                                onChange={(e) => setSendAgreementEmail(e.target.checked)}
-                                                                disabled={!clientEmail}
-                                                            />
-                                                            Send approval link to client email (in addition to creating the agreement)
+                                                        <label className="inline-flex items-center gap-1.5 text-xs text-gray-700">
+                                                            <input type="checkbox" checked={sendAgreementEmail} onChange={(e) => setSendAgreementEmail(e.target.checked)} disabled={!clientEmail} className="rounded-none" />
+                                                            Send approval link to client email
                                                         </label>
-                                                        {!clientEmail && (
-                                                            <p className="text-xs text-gray-500 mt-1">Add client email to enable sending.</p>
-                                                        )}
-                                                        {clientEmail && (
-                                                            <p className="text-xs text-gray-500 mt-1">
-                                                                {t('sellerDeviceDetail.clientEmailHelp', 'Sending email will include an approval link for the client.')}
-                                                            </p>
-                                                        )}
                                                     </div>
 
-                                                    <div className={`mt-4 p-2 rounded ${hasFieldError(['buyerImage','buyer_image','images','body']) ? 'border border-red-300 bg-red-50' : ''}`}>
-                                                        <ImageUploader
-                                                            images={clientPhoto}
-                                                            setImages={setClientPhoto}
-                                                            imagePreviews={clientPhotoPreviews}
-                                                            setImagePreviews={setClientPhotoPreviews}
-                                                            maxImages={1}
-                                                            multiple={false}
-                                                            allowCamera
-                                                            capture="user"
-                                                            label="Current Client Image"
-                                                            uploadText="Upload current client image"
-                                                            cameraText="Take photo"
-                                                        />
-                                                        <p className="text-xs text-gray-500 mt-2">Required. Upload one image of the current client for this agreement.</p>
-                                                        {hasFieldError(['buyerImage','buyer_image','images','body']) && (
-                                                            <p className="text-sm text-red-600 mt-2">{fieldErrorMsg(['buyerImage','buyer_image','images','body'])}</p>
-                                                        )}
+                                                    <div className="mt-3 p-2 border border-gray-200">
+                                                        <ImageUploader images={clientPhoto} setImages={setClientPhoto} imagePreviews={clientPhotoPreviews} setImagePreviews={setClientPhotoPreviews} maxImages={1} multiple={false} allowCamera capture="user" label="Current Client Image" uploadText="Upload image" cameraText="Take photo" />
+                                                        <p className="text-[10px] text-gray-400 mt-1">Required. Upload one image of the current client.</p>
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <p className="text-sm text-gray-500 rounded-lg border border-dashed border-gray-300 bg-white p-4">
-                                                    {t('sellerDeviceDetail.searchAndSelectClient', 'Search for a client above. The client details will appear here after selection.')}
-                                                </p>
+                                                <p className="text-xs text-gray-500 border border-dashed border-gray-300 bg-white p-3 text-center">Search for a client above.</p>
                                             )}
                                         </div>
 
+                                        {/* Exchange Trade-In Fields */}
                                         {mode === 'EXCHANGE' && (
-                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200 shadow-sm mb-6">
-                                                <h3 className="text-md font-semibold text-purple-900 mb-1">
-                                                    {t('sellerDeviceDetail.tradeInTitle', { type: device?.deviceType?.name || t('sellerDeviceDetail.device', 'Device') })}
-                                                </h3>
-                                                <p className="text-xs text-purple-600 mb-3">
-                                                    {t('sellerDeviceDetail.tradeInDesc', { type: device?.deviceType?.name || t('sellerDeviceDetail.device', 'device') })}
-                                                </p>
+                                            <div className="border border-gray-200 bg-gray-50 p-3">
+                                                <h3 className="text-sm font-semibold text-gray-900 mb-1">Trade-In Device Details</h3>
+                                                <p className="text-[10px] text-gray-500 mb-3">Provide details about the device being traded in.</p>
 
-                                                {/* Dynamic fields mirroring the device's own fieldValues */}
-                                                {!isShop && <>
-                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                                        {(device?.fieldValues || []).map((fv) => {
-                                                            const key = fv.deviceField?.key;
-                                                            const label = fv.deviceField?.label || key;
-                                                            const dataType = fv.deviceField?.dataType;
-                                                            const currentVal = clientPhoneFields[key] ?? '';
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                                    {(device?.fieldValues || []).map((fv) => {
+                                                        const key = fv.deviceField?.key;
+                                                        const label = fv.deviceField?.label || key;
+                                                        return (
+                                                            <div key={key}>
+                                                                <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">{label} *</label>
+                                                                <input type="text" value={clientPhoneFields[key] ?? ''} onChange={(e) => setClientPhoneFields(prev => ({ ...prev, [key]: e.target.value }))} className={inputClass} />
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
 
-                                                            const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent';
-
-                                                            return (
-                                                                <div key={key}>
-                                                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">
-                                                                        {label} <span className="text-red-500">*</span>
-                                                                    </label>
-                                                                    {dataType === 'NUMBER' ? (
-                                                                        <input
-                                                                            type="number"
-                                                                            value={currentVal}
-                                                                            onChange={(e) => setClientPhoneFields(prev => ({ ...prev, [key]: e.target.value }))}
-                                                                            placeholder={`${t('common.enter', 'Enter')} ${label.toLowerCase()}`}
-                                                                            className={inputClass}
-                                                                        />
-                                                                    ) : dataType === 'BOOLEAN' ? (
-                                                                        <select
-                                                                            value={currentVal}
-                                                                            onChange={(e) => setClientPhoneFields(prev => ({ ...prev, [key]: e.target.value }))}
-                                                                            className={inputClass}
-                                                                        >
-                                                                            <option value="">{t('sellerDeviceDetail.select', 'Select…')}</option>
-                                                                            <option value="true">{t('sellerDeviceDetail.yes', 'Yes')}</option>
-                                                                            <option value="false">{t('sellerDeviceDetail.no', 'No')}</option>
-                                                                        </select>
-                                                                    ) : dataType === 'ENUM' ? (
-                                                                        <select
-                                                                            value={currentVal}
-                                                                            onChange={(e) => setClientPhoneFields(prev => ({ ...prev, [key]: e.target.value }))}
-                                                                            className={inputClass}
-                                                                        >
-                                                                            <option value="">{t('sellerDeviceDetail.select', 'Select…')}</option>
-                                                                            {(fv.deviceField?.options || []).map((opt) => (
-                                                                                <option key={opt} value={opt}>{opt}</option>
-                                                                            ))}
-                                                                        </select>
-                                                                    ) : (
-                                                                        <input
-                                                                            type={dataType === 'DATE' ? 'date' : 'text'}
-                                                                            value={currentVal}
-                                                                            onChange={(e) => setClientPhoneFields(prev => ({ ...prev, [key]: e.target.value }))}
-                                                                            placeholder={`${t('common.enter', 'Enter')} ${label.toLowerCase()}`}
-                                                                            className={inputClass}
-                                                                        />
-                                                                    )}
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-
-                                                    <div className="mb-4">
-                                                        <ImageUploader
-                                                            images={clientImages}
-                                                            setImages={setClientImages}
-                                                            imagePreviews={clientImagePreviews}
-                                                            setImagePreviews={setClientImagePreviews}
-                                                            maxImages={5}
-                                                            label={t('sellerDeviceDetail.clientDeviceImages', { type: device?.deviceType?.name || t('sellerDeviceDetail.device', 'Device') })}
-                                                        />
-                                                    </div>
-                                                </>}
-
-                                                {/* Pricing row */}
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                     <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                            {t('sellerDeviceDetail.paidBy', 'Paid By')} <span className="text-red-500">*</span>
-                                                        </label>
-                                                        <select
-                                                            value={paidBy}
-                                                            onChange={(e) => setPaidBy(e.target.value)}
-                                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white shadow-sm"
-                                                        >
-                                                            <option value="CLIENT">{t('sellerDeviceDetail.clientPays', 'Client pays')}</option>
-                                                            <option value="SELLER">{t('sellerDeviceDetail.sellerPays', 'Seller pays')}</option>
-                                                            <option value="NONE">{t('sellerDeviceDetail.evenExchange', 'None (Even Exchange)')}</option>
+                                                        <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Paid By *</label>
+                                                        <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)} className={selectClass}>
+                                                            <option value="CLIENT">Client pays</option>
+                                                            <option value="SELLER">Seller pays</option>
+                                                            <option value="NONE">None Pays</option>
                                                         </select>
                                                     </div>
                                                     {paidBy !== 'NONE' && (
                                                         <div>
-                                                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                                {t('sellerDeviceDetail.extraAmount', 'Extra Amount to Pay')} <span className="text-red-500">*</span>
-                                                            </label>
-                                                                <input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    value={extraAmount}
-                                                                    onChange={(e) => setExtraAmount(e.target.value)}
-                                                                    placeholder={t('sellerDeviceDetail.extraAmountPlaceholder', 'e.g. 50000')}
-                                                                    className={`w-full px-3 py-2 rounded-lg shadow-sm ${hasFieldError(['extraAmount','difference','price']) ? 'border-red-500 focus:ring-1 focus:ring-red-300' : 'border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:border-transparent'}`}
-                                                                />
-                                                                {hasFieldError(['extraAmount','difference','price']) && (
-                                                                    <p className="text-sm text-red-600 mt-2">{fieldErrorMsg(['extraAmount','difference','price'])}</p>
-                                                                )}
+                                                            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Extra Amount *</label>
+                                                            <input type="number" min="0" value={extraAmount} onChange={(e) => setExtraAmount(e.target.value)} className={inputClass} />
                                                         </div>
                                                     )}
                                                 </div>
                                             </div>
                                         )}
 
-                                        {/* Price and Warranty (non-exchange) */}
+                                        {/* Pricing & Warranty (non-exchange) */}
                                         {mode !== 'EXCHANGE' && (
-                                            <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 shadow-sm mb-6">
-                                                <h3 className="text-md font-semibold text-gray-900 mb-3">{t('sellerDeviceDetail.pricingWarranty', 'Pricing & Warranty')}</h3>
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="border border-gray-200 bg-gray-50 p-3">
+                                                <h3 className="text-sm font-semibold text-gray-900 mb-2">Pricing & Warranty</h3>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                     <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                            {mode === 'BUY' ? t('sellerDeviceDetail.buyingPrice', 'Buying Price') : t('sellerDeviceDetail.sellingPrice', 'Selling Price')} <span className="text-red-500">*</span>
-                                                        </label>
-                                                        <input
-                                                            type="number"
-                                                            value={price}
-                                                            onChange={(e) => setPrice(e.target.value)}
-                                                            className={`w-full px-3 py-2 rounded-lg shadow-sm ${hasFieldError(['price','amount']) ? 'border-red-500 focus:ring-1 focus:ring-red-300' : 'border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'}`}
-                                                            required
-                                                        />
-                                                        {hasFieldError(['price','amount']) && (
-                                                            <p className="text-sm text-red-600 mt-2">{fieldErrorMsg(['price','amount'])}</p>
-                                                        )}
+                                                        <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">{mode === 'BUY' ? 'Buying Price' : 'Selling Price'} *</label>
+                                                        <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className={inputClass} required />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('sellerDeviceDetail.currency', 'Currency')}</label>
-                                                        <select
-                                                            value={currency}
-                                                            onChange={(e) => setCurrency(e.target.value)}
-                                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white shadow-sm"
-                                                        >
+                                                        <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Currency</label>
+                                                        <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={selectClass}>
                                                             <option value="RWF">RWF</option>
                                                             <option value="USD">USD</option>
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                            {mode === 'BUY' ? t('sellerDeviceDetail.warrantyRequestedMonths', 'Warranty Requested (months)') : t('sellerDeviceDetail.warrantyProvidedMonths', 'Warranty Provided (months)')}
-                                                        </label>
-                                                        <input
-                                                            type="number"
-                                                            value={warrantyMonths}
-                                                            onChange={(e) => setWarrantyMonths(e.target.value)}
-                                                            placeholder="e.g., 3"
-                                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm"
-                                                        />
+                                                        <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">{mode === 'BUY' ? 'Warranty Requested (months)' : 'Warranty Provided (months)'}</label>
+                                                        <input type="number" value={warrantyMonths} onChange={(e) => setWarrantyMonths(e.target.value)} className={inputClass} />
                                                     </div>
-                               
+                                                    <div className="sm:col-span-2">
+                                                        <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">{mode === 'BUY' ? 'Warranty Requested Details' : 'Warranty Details'}</label>
+                                                        <textarea value={warrantyDetails} onChange={(e) => setWarrantyDetails(e.target.value)} rows={3} className={inputClass} required />
+                                                    </div>
                                                 </div>
-                                                                     <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                            {mode === 'BUY' ? t('sellerDeviceDetail.warrantyRequestedDetails', 'Warranty Requested Details') : t('sellerDeviceDetail.warrantyDetails', 'Warranty Details')}
-                                                        </label>
-                                                        <textarea
-                                                            value={warrantyDetails}
-                                                            onChange={(e) => setWarrantyDetails(e.target.value)}
-                                                            placeholder={t('common.required', 'Required')}
-                                                            rows={4}
-                                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm resize-y"
-                                                            required
-                                                        />
-                                                    </div>
                                             </div>
                                         )}
 
-                                        {/* Currency selector for Exchange mode */}
+                                        {/* Exchange Currency & Warranty */}
                                         {mode === 'EXCHANGE' && (
-                                            <div className="flex items-center gap-4 mb-6">
-                                                <label className="text-sm font-medium text-gray-700">{t('sellerDeviceDetail.currency', 'Currency')}:</label>
-                                                <select
-                                                    value={currency}
-                                                    onChange={(e) => setCurrency(e.target.value)}
-                                                    className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white shadow-sm"
-                                                >
-                                                    <option value="RWF">RWF</option>
-                                                    <option value="USD">USD</option>
-                                                </select>
-                                            </div>
-                                        )}
-
-                                        {mode === 'EXCHANGE' && (
-                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200 shadow-sm mb-6">
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    <div>
-                                                        <label className="block text-sm font-medium text-purple-900 mb-1">
-                                                            {t('sellerDeviceDetail.warrantyProvidedMonths', 'Warranty Provided (months)')}
-                                                        </label>
-                                                        <input
-                                                            type="number"
-                                                            value={warrantyMonths}
-                                                            onChange={(e) => setWarrantyMonths(e.target.value)}
-                                                            placeholder="e.g., 3"
-                                                            className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white shadow-sm"
-                                                        />
-                                                    </div>
-                                   
+                                            <>
+                                                <div className="flex items-center gap-3">
+                                                    <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wider">Currency:</label>
+                                                    <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={selectClass + " w-24"}>
+                                                        <option value="RWF">RWF</option>
+                                                        <option value="USD">USD</option>
+                                                    </select>
                                                 </div>
-                                                                 <div>
-                                                        <label className="block text-sm font-medium text-purple-900 mb-1">
-                                                            {t('sellerDeviceDetail.warrantyDetails', 'Warranty Details')}
-                                                        </label>
-                                                        <textarea
-                                                            value={warrantyDetails}
-                                                            onChange={(e) => setWarrantyDetails(e.target.value)}
-                                                            placeholder={t('sellerDeviceDetail.warrantyDetailsPlaceholder', 'Add the warranty coverage, conditions, and any exclusions')}
-                                                            rows={4}
-                                                            className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white shadow-sm resize-y"
-                                                        />
+                                                <div className="border border-gray-200 bg-gray-50 p-3">
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                        <div>
+                                                            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Warranty Provided (months)</label>
+                                                            <input type="number" value={warrantyMonths} onChange={(e) => setWarrantyMonths(e.target.value)} className={inputClass} />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Warranty Details</label>
+                                                            <textarea value={warrantyDetails} onChange={(e) => setWarrantyDetails(e.target.value)} rows={3} className={inputClass} />
+                                                        </div>
                                                     </div>
-                                            </div>
+                                                </div>
+                                            </>
                                         )}
 
                                         {/* Conditions */}
-                                        <div className="mb-6">
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                {t('sellerDeviceDetail.conditions', 'Conditions')} <span className="text-red-500">*</span>
-                                            </label>
-                                            <textarea
-                                                value={conditions}
-                                                onChange={(e) => setConditions(e.target.value)}
-                                                rows={4}
-                                                placeholder={conditionsPlaceholder}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm"
-                                                required
-                                            />
-                                            <p className="text-xs text-gray-500 mt-1">{conditionsHelpText}</p>
-                                            { (fieldErrors?.conditions || fieldErrors?.terms || fieldErrors?.body) && (
-                                                <p className="text-sm text-red-600 mt-2">{Array.isArray(fieldErrors?.conditions) ? fieldErrors.conditions.join('; ') : (fieldErrors?.conditions || fieldErrors?.terms || (Array.isArray(fieldErrors?.body) ? fieldErrors.body.join('; ') : fieldErrors?.body))}</p>
-                                            )}
+                                        <div>
+                                            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Conditions *</label>
+                                            <textarea value={conditions} onChange={(e) => setConditions(e.target.value)} rows={4} placeholder={conditionsPlaceholder} className={inputClass} required />
+                                            <p className="text-[10px] text-gray-400 mt-1">{conditionsHelpText}</p>
                                         </div>
 
-                                        {/* Top-up Plan (for Buy mode) */}
+                                        {/* Top-Up Plan */}
                                         {mode === 'BUY' && (
-                                            <div className="mb-6">
-                                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                    {t('sellerDeviceDetail.topUpPlan', 'Top-up Plan')} <span className="text-red-500">*</span>
-                                                </label>
-                                                <textarea
-                                                    value={topUpPlan}
-                                                    onChange={(e) => setTopUpPlan(e.target.value)}
-                                                    rows={4}
-                                                    placeholder={t('sellerDeviceDetail.topUpPlanPlaceholder', 'Describe installments / top-ups')}
-                                                    className={`w-full px-3 py-2 rounded-lg shadow-sm ${hasFieldError(['topUpPlan','topUp']) ? 'border-red-500 focus:ring-1 focus:ring-red-300' : 'border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'}`}
-                                                    required
-                                                />
-                                                {hasFieldError(['topUpPlan','topUp']) && (
-                                                    <p className="text-sm text-red-600 mt-2">{fieldErrorMsg(['topUpPlan','topUp'])}</p>
-                                                )}
+                                            <div>
+                                                <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Top-up Plan *</label>
+                                                <textarea value={topUpPlan} onChange={(e) => setTopUpPlan(e.target.value)} rows={4} placeholder="Describe installments / top-ups" className={inputClass} required />
                                             </div>
                                         )}
 
-                                        {/* Error and Success Messages */}
-                                        {error && (
-                                            <ErrorAlert message={error} />
-                                        )}
-
-                                        {submitWarning && (
-                                            <MessageAlert
-                                                variant="warning"
-                                                className="mb-4"
-                                                title={submitWarning.title}
-                                                messages={submitWarning.messages}
-                                            />
-                                        )}
-
-                                        {fieldErrors && (
-                                            <MessageAlert
-                                                variant="error"
-                                                className="mb-4"
-                                                title={t('sellerDeviceDetail.fixErrors', 'Please fix the following:')}
-                                                messages={fieldErrors}
-                                            />
-                                        )}
-
-                                        {submitSuccess && (
-                                            <MessageAlert
-                                                variant="success"
-                                                className="mb-4"
-                                                message={submitSuccess}
-                                            />
-                                        )}
-
-                                        
+                                        {/* Messages */}
+                                        {error && <ErrorAlert message={error} />}
+                                        {submitWarning && <MessageAlert variant="warning" className="mb-3" title={submitWarning.title} messages={submitWarning.messages} />}
+                                        {fieldErrors && <MessageAlert variant="error" className="mb-3" title="Please fix the following:" messages={fieldErrors} />}
+                                        {submitSuccess && <MessageAlert variant="success" className="mb-3" message={submitSuccess} />}
 
                                         {/* Submit Button */}
                                         <div className="pt-2">
-                                            <button
-                                                type="submit"
-                                                disabled={submitLoading || !mode}
-                                                className={`w-full md:w-auto px-8 py-3 rounded-xl font-bold text-white transition-all transform active:scale-95 shadow-md ${submitLoading || !mode
-                                                    ? 'bg-gray-400 cursor-not-allowed'
-                                                    : mode === 'EXCHANGE'
-                                                        ? 'bg-purple-600 hover:bg-purple-700 shadow-purple-200'
-                                                        : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'
-                                                    }`}
-                                            >
-                                                {submitLoading ? (
-                                                    <span className="flex items-center justify-center">
-                                                        <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        {t('sellerDeviceDetail.creating', 'Creating...')}
-                                                    </span>
-                                                ) : (
-                                                    t('sellerDeviceDetail.createAgreement', 'Create Agreement')
-                                                )}
+                                            <button type="submit" disabled={submitLoading || !mode} className={`px-5 py-2 text-xs font-medium text-white transition-colors ${submitLoading || !mode ? 'bg-gray-300 cursor-not-allowed' : 'bg-gray-900 hover:bg-gray-800'}`}>
+                                                {submitLoading ? 'Creating...' : 'Create Agreement'}
                                             </button>
                                         </div>
                                     </form>

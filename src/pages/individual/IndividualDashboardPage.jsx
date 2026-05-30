@@ -20,11 +20,11 @@ function formatDate(value, lang = 'en-US') {
 
 function getStatusColor(status) {
     const colors = {
-        ACTIVE: 'bg-green-100 text-green-800',
-        SOLD: 'bg-gray-100 text-gray-800',
-        DRAFT: 'bg-yellow-100 text-yellow-800'
+        ACTIVE: 'text-green-700 bg-green-50 border-green-200',
+        SOLD: 'text-gray-700 bg-gray-50 border-gray-200',
+        DRAFT: 'text-yellow-700 bg-yellow-50 border-yellow-200'
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return colors[status] || 'text-gray-700 bg-gray-50 border-gray-200';
 }
 
 export default function IndividualDashboardPage() {
@@ -38,7 +38,6 @@ export default function IndividualDashboardPage() {
     const [planSettings, setPlanSettings] = useState(null);
     const [planLoading, setPlanLoading] = useState(true);
 
-    // Load devices on mount
     useEffect(() => {
         let cancelled = false;
 
@@ -82,19 +81,14 @@ export default function IndividualDashboardPage() {
         };
     }, []);
 
-    // Mark device as stolen
     async function markAsStolenDevice(deviceId) {
         if (!window.confirm('Mark this device as stolen? This action cannot be undone.')) return;
 
         setActionLoading(`stolen-${deviceId}`);
         try {
-            // For now, we'll update status to SOLD (as a workaround)
-            // In a real app, you'd have a dedicated endpoint for marking as stolen
             setDevices(prev =>
                 prev.map(d => d.id === deviceId ? { ...d, status: 'SOLD' } : d)
             );
-            // If you have a dedicated API endpoint, uncomment this:
-            // await deviceApi.markAsStolenDevice(deviceId);
         } catch (err) {
             setError(err.message || 'Failed to mark device as stolen');
         } finally {
@@ -134,29 +128,29 @@ export default function IndividualDashboardPage() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Header Section */}
-                <div className="mb-8">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                {/* Header Section - Compact */}
+                <div className="mb-6">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-900">
+                            <h1 className="text-2xl font-semibold text-gray-900">
                                 {t('individualDashboard.title', 'My Device')}
                             </h1>
-                            <p className="mt-1 text-gray-600">
+                            <p className="mt-0.5 text-xs text-gray-500">
                                 {t('individualDashboard.subtitle', 'Manage your device and create selling agreements')}
                             </p>
                         </div>
                         <div>
-                                <Link
+                            <Link
                                 to={canAddDevice ? '/seller/devices/new' : '#'}
                                 onClick={(e) => !canAddDevice && e.preventDefault()}
-                                className={`inline-flex items-center px-4 py-2 rounded-lg transition-colors ${canAddDevice
-                                        ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-60'
+                                className={`inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-none transition-colors ${canAddDevice
+                                        ? 'bg-gray-900 text-white hover:bg-gray-800'
+                                        : 'bg-gray-200 text-gray-500 cursor-not-allowed opacity-60'
                                     }`}
                             >
-                                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
                                 </svg>
                                 {t('individualDashboard.addDevice', 'Add Device')}
                             </Link>
@@ -164,43 +158,44 @@ export default function IndividualDashboardPage() {
                     </div>
                 </div>
 
-                {error && <ErrorAlert className="mb-6" message={error} />}
+                {error && <ErrorAlert className="mb-5" message={error} />}
 
+                {/* Plan Info Card - Minimal */}
                 <div className="mb-6">
-                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                            <h2 className="text-lg font-semibold text-gray-900">{t('individualDashboard.planInfoTitle', 'Individual Plan & Fees')}</h2>
-                            <p className="text-sm text-gray-600 mt-1">{t('individualDashboard.planInfoSubtitle', 'See your current device registration and extra-device fees.')}</p>
+                    <div className="bg-white border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                            <h2 className="text-sm font-semibold text-gray-900">{t('individualDashboard.planInfoTitle', 'Individual Plan & Fees')}</h2>
+                            <p className="text-[10px] text-gray-500 mt-0.5">{t('individualDashboard.planInfoSubtitle', 'See your current device registration and extra-device fees.')}</p>
                         </div>
-                        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="rounded-lg border border-gray-200 bg-white p-4">
-                                <p className="text-sm text-gray-500">{t('individualDashboard.registerDeviceFee', 'Device registration fee')}</p>
-                                <p className="mt-2 text-xl font-semibold text-gray-900">{planLoading ? '...' : `${planSettings?.registerDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
+                        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div className="border border-gray-200 p-3">
+                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{t('individualDashboard.registerDeviceFee', 'Registration fee')}</p>
+                                <p className="mt-1 text-lg font-bold text-gray-900">{planLoading ? '...' : `${planSettings?.registerDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
                             </div>
-                            <div className="rounded-lg border border-gray-200 bg-white p-4">
-                                <p className="text-sm text-gray-500">{t('individualDashboard.extraDeviceFee', 'Extra device fee')}</p>
-                                <p className="mt-2 text-xl font-semibold text-gray-900">{planLoading ? '...' : `${planSettings?.extraDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
+                            <div className="border border-gray-200 p-3">
+                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{t('individualDashboard.extraDeviceFee', 'Extra device fee')}</p>
+                                <p className="mt-1 text-lg font-bold text-gray-900">{planLoading ? '...' : `${planSettings?.extraDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
                             </div>
-                            <div className="rounded-lg border border-gray-200 bg-white p-4">
-                                <p className="text-sm text-gray-500">{t('individualDashboard.stolenDeviceFee', 'Stolen device reporting fee')}</p>
-                                <p className="mt-2 text-xl font-semibold text-gray-900">{planLoading ? '...' : `${planSettings?.stolenDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
+                            <div className="border border-gray-200 p-3">
+                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{t('individualDashboard.stolenDeviceFee', 'Stolen reporting fee')}</p>
+                                <p className="mt-1 text-lg font-bold text-gray-900">{planLoading ? '...' : `${planSettings?.stolenDeviceFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
                             </div>
-                            <div className="rounded-lg border border-gray-200 bg-white p-4">
-                                <p className="text-sm text-gray-500">{t('individualDashboard.shopMonthlyFee', 'Shop monthly subscription')}</p>
-                                <p className="mt-2 text-xl font-semibold text-gray-900">{planLoading ? '...' : `${planSettings?.monthlyFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
+                            <div className="border border-gray-200 p-3">
+                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{t('individualDashboard.shopMonthlyFee', 'Shop monthly fee')}</p>
+                                <p className="mt-1 text-lg font-bold text-gray-900">{planLoading ? '...' : `${planSettings?.monthlyFee ?? '-'} ${planSettings?.currency || 'RWF'}`}</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Tabs */}
-                <div className="mb-6">
-                    <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
+                {/* Tabs - Minimal */}
+                <div className="mb-5">
+                    <div className="inline-flex border border-gray-200 bg-white p-0.5">
                         <button
                             type="button"
                             onClick={() => setActiveTab('ACTIVE')}
-                            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'ACTIVE'
-                                ? 'bg-blue-600 text-white'
+                            className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-none ${activeTab === 'ACTIVE'
+                                ? 'bg-gray-900 text-white'
                                 : 'text-gray-700 hover:bg-gray-50'
                                 }`}
                         >
@@ -209,8 +204,8 @@ export default function IndividualDashboardPage() {
                         <button
                             type="button"
                             onClick={() => setActiveTab('SOLD')}
-                            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'SOLD'
-                                ? 'bg-blue-600 text-white'
+                            className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-none ${activeTab === 'SOLD'
+                                ? 'bg-gray-900 text-white'
                                 : 'text-gray-700 hover:bg-gray-50'
                                 }`}
                         >
@@ -221,117 +216,117 @@ export default function IndividualDashboardPage() {
 
                 {/* Active Devices */}
                 {activeTab === 'ACTIVE' && (
-                <div className="mb-8">
-                    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
-                        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                            <h2 className="text-lg font-semibold text-gray-900">
-                                {t('individualDashboard.activeDevices', 'Active Device')}
-                            </h2>
-                            <p className="text-sm text-gray-600 mt-1">
-                                {activeDevices.length === 0
-                                    ? t('individualDashboard.noActiveDevices', 'You have not registered a device yet.')
-                                    : `${activeDevices.length} device available`}
-                            </p>
-                        </div>
-
-                        {activeDevices.length === 0 ? (
-                            <div className="px-6 py-12 text-center">
-                                <svg className="h-12 w-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                </svg>
-                                <p className="text-gray-600 mb-4">
-                                    {t('individualDashboard.noDeviceMsg', 'Start by registering your device')}
+                    <div className="mb-8">
+                        <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
+                            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                                <h2 className="text-sm font-semibold text-gray-900">
+                                    {t('individualDashboard.activeDevices', 'Active Device')}
+                                </h2>
+                                <p className="text-[10px] text-gray-500 mt-0.5">
+                                    {activeDevices.length === 0
+                                        ? t('individualDashboard.noActiveDevices', 'You have not registered a device yet.')
+                                        : `${activeDevices.length} device available`}
                                 </p>
-                                <Link
-                                    to="/seller/devices/new"
-                                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                                >
-                                    {t('individualDashboard.registerDevice', 'Register Device')}
-                                </Link>
                             </div>
-                        ) : (
-                            <div className="divide-y divide-gray-200">
-                                {activeDevices.map((device) => (
-                                    <div key={device.id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div className="flex-1">
-                                                <div className="flex items-center gap-3 mb-2">
-                                                    <h3 className="text-lg font-semibold text-gray-900">
-                                                        {device.title || `${device.deviceType?.name || 'Device'} #${device.id.slice(0, 8)}`}
-                                                    </h3>
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(device.status)}`}>
-                                                        {device.status}
-                                                    </span>
+
+                            {activeDevices.length === 0 ? (
+                                <div className="px-4 py-12 text-center">
+                                    <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    </svg>
+                                    <p className="text-xs text-gray-500 mb-3">
+                                        {t('individualDashboard.noDeviceMsg', 'Start by registering your device')}
+                                    </p>
+                                    <Link
+                                        to="/seller/devices/new"
+                                        className="inline-flex items-center px-3 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800 transition-colors"
+                                    >
+                                        {t('individualDashboard.registerDevice', 'Register Device')}
+                                    </Link>
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-gray-100">
+                                    {activeDevices.map((device) => (
+                                        <div key={device.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center flex-wrap gap-2 mb-1">
+                                                        <h3 className="text-sm font-semibold text-gray-900">
+                                                            {device.title || `${device.deviceType?.name || 'Device'} #${device.id.slice(0, 8)}`}
+                                                        </h3>
+                                                        <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
+                                                            {device.status}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[10px] text-gray-500 mb-0.5">
+                                                        {t('individualDashboard.type', 'Type')}: {device.deviceType?.name || 'Unknown'}
+                                                    </p>
+                                                    <p className="text-[10px] text-gray-400">
+                                                        {t('common.createdAt', 'Created')}: {formatDate(device.createdAt, i18n.language)}
+                                                    </p>
                                                 </div>
-                                                <p className="text-sm text-gray-600 mb-1">
-                                                    {t('individualDashboard.type', 'Type')}: {device.deviceType?.name || 'Unknown'}
-                                                </p>
-                                                <p className="text-sm text-gray-500">
-                                                    {t('common.createdAt', 'Created')}: {formatDate(device.createdAt, i18n.language)}
-                                                </p>
-                                            </div>
 
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => handleCreateOffer(device.id)}
-                                                    disabled={actionLoading === `agreement-${device.id}`}
-                                                    className="px-3 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium disabled:opacity-60"
-                                                >
-                                                    {actionLoading === `agreement-${device.id}` ? '...' : t('individualDashboard.createAgreement', 'Create Offer')}
-                                                </button>
+                                                <div className="flex gap-1.5">
+                                                    <button
+                                                        onClick={() => handleCreateOffer(device.id)}
+                                                        disabled={actionLoading === `agreement-${device.id}`}
+                                                        className="px-2.5 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 rounded-none hover:bg-gray-50 transition-colors disabled:opacity-60"
+                                                    >
+                                                        {actionLoading === `agreement-${device.id}` ? '...' : t('individualDashboard.createAgreement', 'Create Offer')}
+                                                    </button>
 
-                                                <button
-                                                    onClick={() => markAsStolenDevice(device.id)}
-                                                    disabled={actionLoading === `stolen-${device.id}`}
-                                                    className="px-3 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium disabled:opacity-60"
-                                                >
-                                                    {actionLoading === `stolen-${device.id}` ? '...' : t('individualDashboard.markStolen', 'Mark Stolen')}
-                                                </button>
+                                                    <button
+                                                        onClick={() => markAsStolenDevice(device.id)}
+                                                        disabled={actionLoading === `stolen-${device.id}`}
+                                                        className="px-2.5 py-1 text-[10px] font-medium border border-red-200 text-red-700 rounded-none hover:bg-red-50 transition-colors disabled:opacity-60"
+                                                    >
+                                                        {actionLoading === `stolen-${device.id}` ? '...' : t('individualDashboard.markStolen', 'Stolen')}
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
-                </div>
                 )}
 
                 {/* Sold Devices */}
                 {activeTab === 'SOLD' && (
                     <div>
-                        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
-                            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                                <h2 className="text-lg font-semibold text-gray-900">
+                        <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
+                            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                                <h2 className="text-sm font-semibold text-gray-900">
                                     {t('individualDashboard.soldDevices', 'Sold Devices')}
                                 </h2>
-                                <p className="text-sm text-gray-600 mt-1">
+                                <p className="text-[10px] text-gray-500 mt-0.5">
                                     {soldDevices.length === 0
                                         ? t('individualDashboard.noSoldDevices', 'No sold devices yet.')
                                         : `${soldDevices.length} device(s)`}
                                 </p>
                             </div>
-                            {soldDevices.length > 0 && (
-                                <div className="divide-y divide-gray-200">
+                            {soldDevices.length > 0 ? (
+                                <div className="divide-y divide-gray-100">
                                     {soldDevices.map((device) => {
                                         const agreementId = device.agreements?.[0]?.id || null;
 
                                         return (
-                                            <div key={device.id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
-                                                <div className="flex items-start justify-between gap-4">
+                                            <div key={device.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
+                                                <div className="flex items-start justify-between gap-3">
                                                     <div className="flex-1">
-                                                        <div className="flex items-center gap-3 mb-2">
-                                                            <h3 className="text-lg font-semibold text-gray-900">
+                                                        <div className="flex items-center flex-wrap gap-2 mb-1">
+                                                            <h3 className="text-sm font-semibold text-gray-900">
                                                                 {device.title || `${device.deviceType?.name || 'Device'} #${device.id.slice(0, 8)}`}
                                                             </h3>
-                                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(device.status)}`}>
+                                                            <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
                                                                 {device.status}
                                                             </span>
                                                         </div>
-                                                        <p className="text-sm text-gray-600 mb-1">
+                                                        <p className="text-[10px] text-gray-500 mb-0.5">
                                                             {t('individualDashboard.type', 'Type')}: {device.deviceType?.name || 'Unknown'}
                                                         </p>
-                                                        <p className="text-sm text-gray-500">
+                                                        <p className="text-[10px] text-gray-400">
                                                             {t('common.createdAt', 'Created')}: {formatDate(device.createdAt, i18n.language)}
                                                         </p>
                                                     </div>
@@ -341,15 +336,24 @@ export default function IndividualDashboardPage() {
                                                             to={`/agreements/${agreementId}/pdf`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="px-3 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors text-sm font-medium"
+                                                            className="px-2.5 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 rounded-none hover:bg-gray-50 transition-colors"
                                                         >
-                                                            {t('individualDashboard.viewAgreement', 'View Agreement')}
+                                                            {t('individualDashboard.viewAgreement', 'View PDF')}
                                                         </Link>
                                                     )}
                                                 </div>
                                             </div>
                                         );
                                     })}
+                                </div>
+                            ) : (
+                                <div className="px-4 py-12 text-center">
+                                    <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    <p className="text-xs text-gray-500">
+                                        {t('individualDashboard.noSoldDevices', 'No sold devices yet.')}
+                                    </p>
                                 </div>
                             )}
                         </div>

@@ -55,16 +55,17 @@ export function deleteAgreement(agreementId) {
     return apiClient.request(`/agreements/${agreementId}`, { method: 'DELETE' });
 }
 
-export async function getAgreementDocumentPdf(agreementId) {
+export async function getAgreementDocumentPdf(agreementId, approvalToken = '') {
     const token = getToken();
+    const tokenQuery = approvalToken ? `?token=${encodeURIComponent(String(approvalToken))}` : '';
 
     let res;
     try {
-        res = await fetch(`${API_BASE_URL}/agreements/${agreementId}/document`, {
+        res = await fetch(`${API_BASE_URL}/agreements/${agreementId}/document${tokenQuery}`, {
             method: 'GET',
             headers: {
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 Accept: 'application/pdf'
+                ,...(token ? { Authorization: `Bearer ${token}` } : {})
             }
         });
     } catch (err) {

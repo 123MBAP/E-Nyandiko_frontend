@@ -61,7 +61,8 @@ export default function LoginPage() {
                     <div className="flex justify-center mb-2">
                         <img src={logo} alt="E-Nyandiko" className="h-12 w-auto" />
                     </div>
-                    <h1 className="text-xl font-semibold text-gray-900">{t('login.title', 'Welcome Back')}</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">E-Nyandiko</h1>
+                    <h2 className="text-lg font-semibold text-gray-900">{t('login.title', 'Welcome Back')}</h2>
                     <p className="mt-0.5 text-xs text-gray-500">
                         {t('login.subtitle', 'Sign in to your account')}
                     </p>

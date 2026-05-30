@@ -12,13 +12,13 @@ export default function LanguageSwitcher() {
     return (
         <button
             onClick={toggleLanguage}
-            className="flex items-center gap-2 px-3 py-0 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            className="flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-none hover:bg-gray-50 focus:outline-none focus:border-gray-500 transition-colors"
             title="Switch Language"
         >
-            <span className="text-lg" aria-hidden="true">
+            <span className="text-sm" aria-hidden="true">
                 {i18n.language === 'en' ? '🇺🇸' : '🇷🇼'}
             </span>
-            <span className="uppercase">{i18n.language}</span>
+            <span className="uppercase text-[10px] tracking-wide">{i18n.language}</span>
         </button>
     );
 }

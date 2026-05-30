@@ -1,4 +1,5 @@
 import enyandikoLogo from '@/images/E-Nyandiko.png';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function safeJsonParse(text) {
@@ -89,8 +90,31 @@ function PhotoPlaceholder({ label }) {
     );
 }
 
+function useIsMobilePdfLayout() {
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+
+        const mediaQuery = window.matchMedia('(max-width: 767px)');
+        const update = () => setIsMobile(mediaQuery.matches);
+
+        update();
+        if (typeof mediaQuery.addEventListener === 'function') {
+            mediaQuery.addEventListener('change', update);
+            return () => mediaQuery.removeEventListener('change', update);
+        }
+
+        mediaQuery.addListener(update);
+        return () => mediaQuery.removeListener(update);
+    }, []);
+
+    return isMobile;
+}
+
 export default function AgreementPrintContent({ agreement }) {
     const { t, i18n } = useTranslation();
+    const isMobile = useIsMobilePdfLayout();
     if (!agreement) return null;
 
     const device = agreement.deviceDetails || agreement.device;
@@ -120,7 +144,8 @@ export default function AgreementPrintContent({ agreement }) {
 
             {/* ── HEADER ── */}
             <div style={{
-                background: '#0f2444',
+                background: '#ffffff',
+                borderBottom: '0.5px solid #e0ddd6',
                 padding: '28px 36px 22px',
                 position: 'relative',
             }}>
@@ -132,17 +157,17 @@ export default function AgreementPrintContent({ agreement }) {
 
                 {/* Top row: brand + status */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <img
                             src={enyandikoLogo}
                             alt="E-Nyandiko"
-                            style={{ width: '38px', height: '38px', objectFit: 'contain' }}
+                            style={{ width: '72px', height: '72px', objectFit: 'contain' }}
                         />
                         <div>
-                            <div style={{ fontSize: '12px', fontWeight: '600', color: '#c9a227', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                            <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f2444', letterSpacing: '0.12em', textTransform: 'uppercase', lineHeight: 1.05 }}>
                                 E-Nyandiko
                             </div>
-                            <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)', marginTop: '1px' }}>
+                            <div style={{ fontSize: '12px', color: '#374151', marginTop: '3px', fontWeight: '600' }}>
                                 {t('pdf.officialDoc', 'Official Agreement Document')}
                             </div>
                         </div>
@@ -154,7 +179,7 @@ export default function AgreementPrintContent({ agreement }) {
                             borderRadius: '4px',
                             padding: '3px 10px',
                             fontSize: '10px', fontWeight: '600',
-                            color: '#e6c35a', letterSpacing: '0.06em',
+                            color: '#854f0b', letterSpacing: '0.06em',
                         }}>
                             {transactionType === 'EXCHANGE'
                                 ? t('pdf.exchangeAgreement', 'EXCHANGE AGREEMENT')
@@ -176,7 +201,7 @@ export default function AgreementPrintContent({ agreement }) {
                 </div>
 
                 {/* Document title */}
-                <div style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: '22px', fontWeight: '400', color: '#fff', lineHeight: 1.25, marginBottom: '4px' }}>
+                <div style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: '22px', fontWeight: '400', color: '#0f2444', lineHeight: 1.25, marginBottom: '4px' }}>
                     {docTitle}
                 </div>
 
@@ -184,7 +209,7 @@ export default function AgreementPrintContent({ agreement }) {
                 <div style={{
                     display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
                     gap: '14px', marginTop: '18px', paddingTop: '16px',
-                    borderTop: '0.5px solid rgba(255,255,255,0.1)',
+                    borderTop: '0.5px solid #e0ddd6',
                 }}>
                     {[
                         { label: t('pdf.agreementId', 'Agreement ID'), value: agreement.id },
@@ -192,8 +217,8 @@ export default function AgreementPrintContent({ agreement }) {
                         { label: t('pdf.dateConfirmed', 'Date Confirmed'), value: acceptedAt },
                     ].map(({ label, value }) => (
                         <div key={label}>
-                            <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '3px' }}>{label}</div>
-                            <div style={{ fontSize: '11px', color: '#fff', fontWeight: '500' }}>{value}</div>
+                            <div style={{ fontSize: '9px', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '3px' }}>{label}</div>
+                            <div style={{ fontSize: '11px', color: '#1a1a1a', fontWeight: '500' }}>{value}</div>
                         </div>
                     ))}
                 </div>
@@ -229,7 +254,7 @@ export default function AgreementPrintContent({ agreement }) {
                 <div style={{ marginBottom: '26px', position: 'relative', zIndex: 1 }}>
                     <Section number="1" title={t('pdf.parties', 'Parties to the Agreement')} />
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
 
                         {/* Seller card */}
                         <div style={{
@@ -372,7 +397,7 @@ export default function AgreementPrintContent({ agreement }) {
                 <div style={{ marginBottom: '26px', position: 'relative', zIndex: 1 }}>
                     <Section number="4" title={t('pdf.termsConditions', 'Terms & Conditions')} />
 
-                    {termsObj ? (
+                            {termsObj ? (
                         <div style={{ border: '0.5px solid #d8d5cc', borderRadius: '8px', overflow: 'hidden' }}>
                             <TermRow label={t('pdf.transactionType', 'Transaction Type')} highlight>{termsObj.transactionType}</TermRow>
 
@@ -382,19 +407,33 @@ export default function AgreementPrintContent({ agreement }) {
                                 </TermRow>
                             )}
 
-                            {termsObj.warranty && (
-                                <>
-                                    <TermRow label={t('pdf.warrantyPeriod', 'Warranty Period')} highlight>
-                                        {`${termsObj.warranty.months || '-'} ${t('pdf.months', 'months')}`}
-                                    </TermRow>
-                                    {termsObj.warranty.details && (
-                                        <TermRow label={t('pdf.warrantyDetails', 'Warranty Details')}>{termsObj.warranty.details}</TermRow>
+                                    {termsObj.warranty && (
+                                        <>
+                                            <TermRow label={t('pdf.warrantyPeriod', 'Warranty Period')} highlight>
+                                                {`${termsObj.warranty.months || '-'} ${t('pdf.months', 'months')}`}
+                                            </TermRow>
+                                            {termsObj.warranty.details && (
+                                                isMobile ? (
+                                                    <div style={{ padding: '9px 16px', borderBottom: '0.5px solid #e0ddd6', fontSize: '11px', background: '#fafaf8' }}>
+                                                        <div style={{ color: '#666', fontWeight: '400', marginBottom: '4px' }}>{t('pdf.warrantyDetails', 'Warranty Details')}</div>
+                                                        <div style={{ color: '#1a1a1a', fontWeight: '500', wordBreak: 'break-word', lineHeight: 1.45 }}>{termsObj.warranty.details}</div>
+                                                    </div>
+                                                ) : (
+                                                    <TermRow label={t('pdf.warrantyDetails', 'Warranty Details')}>{termsObj.warranty.details}</TermRow>
+                                                )
+                                            )}
+                                        </>
                                     )}
-                                </>
-                            )}
 
                             {termsObj.conditions && (
-                                <TermRow label={t('pdf.specialConditions', 'Special Conditions')} highlight>{String(termsObj.conditions)}</TermRow>
+                                        isMobile ? (
+                                            <div style={{ padding: '9px 16px', borderBottom: '0.5px solid #e0ddd6', fontSize: '11px' }}>
+                                                <div style={{ color: '#666', fontWeight: '400', marginBottom: '4px' }}>{t('pdf.specialConditions', 'Special Conditions')}</div>
+                                                <div style={{ color: '#1a1a1a', fontWeight: '500', wordBreak: 'break-word', lineHeight: 1.45 }}>{String(termsObj.conditions)}</div>
+                                            </div>
+                                        ) : (
+                                            <TermRow label={t('pdf.specialConditions', 'Special Conditions')} highlight>{String(termsObj.conditions)}</TermRow>
+                                        )
                             )}
 
                             {termsObj.transactionType === 'BUY' && termsObj.topUpPlan && (
