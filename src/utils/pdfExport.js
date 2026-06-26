@@ -123,7 +123,7 @@ export function openPdfBlob(blob) {
         } catch {
             // ignore
         }
-    }, 10_000);
+    }, 60_000);
 }
 
 export function downloadPdfBlob(blob, filename) {
@@ -148,7 +148,15 @@ export function downloadPdfBlob(blob, filename) {
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+
+    // Do not remove the element or revoke the URL immediately to avoid 0-byte corrupt downloads in Chrome/Firefox.
+    setTimeout(() => {
+        try {
+            document.body.removeChild(link);
+        } catch (err) {
+            // ignore
+        }
+    }, 100);
 
     setTimeout(() => {
         try {
@@ -156,5 +164,5 @@ export function downloadPdfBlob(blob, filename) {
         } catch {
             // ignore
         }
-    }, 10_000);
+    }, 60_000);
 }

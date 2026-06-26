@@ -23,10 +23,21 @@ export function getMyDevice(deviceId) {
     return apiClient.request(`/devices/${deviceId}`, { method: 'GET' });
 }
 
-export function updateDevice(deviceId, { title }) {
+export function updateDevice(deviceId, { title, fields, images }) {
+    const form = new FormData();
+    if (title) form.append('title', title);
+    if (fields) form.append('fields', JSON.stringify(fields));
+    if (images && images.length > 0) {
+        for (const file of images) {
+            if (file instanceof File) {
+                form.append('images', file);
+            }
+        }
+    }
+
     return apiClient.request(`/devices/${deviceId}`, {
         method: 'PATCH',
-        body: { title }
+        body: form
     });
 }
 

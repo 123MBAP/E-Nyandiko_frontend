@@ -57,7 +57,10 @@ export function deleteAgreement(agreementId) {
 
 export async function getAgreementDocumentPdf(agreementId, approvalToken = '') {
     const token = getToken();
-    const tokenQuery = approvalToken ? `?token=${encodeURIComponent(String(approvalToken))}` : '';
+    const qs = new URLSearchParams();
+    if (approvalToken) qs.set('token', String(approvalToken));
+    qs.set('_t', String(Date.now())); // Cache buster to force fresh download
+    const tokenQuery = '?' + qs.toString();
 
     let res;
     try {

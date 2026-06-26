@@ -33,7 +33,7 @@ export function formatApiError(err) {
                     return value.flatMap((item) => collectMessages(item, prefix));
                 }
                 if (typeof value === 'string') {
-                    return [prefix ? `${prefix}: ${value}` : value];
+                    return [value];
                 }
                 if (typeof value === 'object') {
                     if (Array.isArray(value.formErrors) || value.fieldErrors) {

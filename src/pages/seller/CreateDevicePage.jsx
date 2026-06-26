@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import * as deviceTypeApi from '../../api/deviceTypeApi';
 import * as deviceApi from '../../api/deviceApi';
 import * as subscriptionApi from '../../api/subscriptionApi';
@@ -13,6 +13,8 @@ import ImageUploader from '../../components/ImageUploader';
 export default function CreateDevicePage() {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const location = useLocation();
+    const queryTypeId = useMemo(() => new URLSearchParams(location.search).get('typeId') || '', [location.search]);
     const { user } = useAuth();
     const [types, setTypes] = useState([]);
     const [devices, setDevices] = useState([]);
@@ -51,16 +53,34 @@ export default function CreateDevicePage() {
         return counts;
     }, [devices]);
 
+    const activeDevicesPerType = useMemo(() => {
+        const counts = {};
+        devices.forEach(device => {
+            if (device.status === 'ACTIVE') {
+                const typeId = device.deviceType?.id;
+                if (typeId) {
+                    counts[typeId] = (counts[typeId] || 0) + 1;
+                }
+            }
+        });
+        return counts;
+    }, [devices]);
+
+    const limitReached = useMemo(() => {
+        if (!isIndividual || !selectedType) return false;
+        const currentActiveCount = activeDevicesPerType[selectedType.id] || 0;
+        return currentActiveCount >= 2;
+    }, [isIndividual, selectedType, activeDevicesPerType]);
+
     const paymentAmount = useMemo(() => {
         if (!isIndividual || !selectedType || !planSettings) return 0;
         
-        const currentCount = devicesPerType[selectedType.id] || 0;
-        if (currentCount === 0) {
+        const currentActiveCount = activeDevicesPerType[selectedType.id] || 0;
+        if (currentActiveCount < 2) {
             return planSettings.registerDeviceFee || 0;
-        } else {
-            return planSettings.extraDeviceFee || 0;
         }
-    }, [isIndividual, selectedType, devicesPerType, planSettings]);
+        return 0;
+    }, [isIndividual, selectedType, activeDevicesPerType, planSettings]);
 
     const canCreateDevice = useMemo(() => {
         if (isIndividual) {
@@ -102,7 +122,8 @@ export default function CreateDevicePage() {
 
                 const results = await Promise.all(promises);
                 
-                setTypes(results[0].data);
+                const allTypes = results[0].data || [];
+                setTypes(allTypes);
                 setDevices(results[1].data || []);
                 
                 if (isShop && results[2]) {
@@ -113,7 +134,11 @@ export default function CreateDevicePage() {
                     setPlanSettings((isShop ? results[3] : results[2]).data || null);
                 }
 
-                if (results[0].data.length > 0) setDeviceTypeId(results[0].data[0].id);
+                if (queryTypeId && allTypes.some((t) => t.id === queryTypeId)) {
+                    setDeviceTypeId(queryTypeId);
+                } else if (allTypes.length > 0) {
+                    setDeviceTypeId(allTypes[0].id);
+                }
             } catch (err) {
                 setError(err.message || 'Failed to load data');
             } finally {
@@ -157,13 +182,13 @@ export default function CreateDevicePage() {
             }
 
             if (isIndividual && paymentAmount > 0) {
-                const currentCount = devicesPerType[selectedType.id] || 0;
-                const isFirstDevice = currentCount === 0;
-                const feeType = isFirstDevice ? 'registration' : 'extra device';
-                const feeAmount = isFirstDevice ? planSettings.registerDeviceFee : planSettings.extraDeviceFee;
+                const currentActiveCount = activeDevicesPerType[selectedType.id] || 0;
+                const isFirstDevice = currentActiveCount === 0;
+                const deviceNumText = isFirstDevice ? 'first' : 'second';
+                const feeAmount = planSettings.registerDeviceFee || 0;
                 
                 const confirmMessage = t('createDevice.paymentConfirm', 
-                    `Creating this device will cost ${feeAmount} ${planSettings.currency || 'RWF'} (${feeType} fee). Proceed?`
+                    `Creating this ${deviceNumText} device will cost ${feeAmount} ${planSettings.currency || 'RWF'} (registration fee). Proceed?`
                 );
                 
                 if (!window.confirm(confirmMessage)) {
@@ -205,7 +230,7 @@ export default function CreateDevicePage() {
 
     if (loading) return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-            <LoadingLogo fullScreen />
+            <LoadingLogo />
         </div>
     );
 
@@ -306,8 +331,25 @@ export default function CreateDevicePage() {
                     </div>
                 )}
 
+                {/* Limit reached banner */}
+                {isIndividual && limitReached && (
+                    <div className="mb-5 border border-red-200 bg-red-50 p-3">
+                        <div className="flex items-start gap-2">
+                            <svg className="h-4 w-4 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                            </svg>
+                            <div className="flex-1">
+                                <p className="text-xs font-semibold text-red-800">Limit Reached</p>
+                                <p className="text-[10px] text-red-700 mt-0.5">
+                                    Individual accounts can register a maximum of 2 active devices per device type. Please shift to use the SHOP account or wait the reset.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Payment info banner - Minimal */}
-                {isIndividual && paymentAmount > 0 && (
+                {isIndividual && !limitReached && paymentAmount > 0 && (
                     <div className="mb-5 border border-blue-200 bg-blue-50 p-3">
                         <div className="flex items-start gap-2">
                             <svg className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -317,11 +359,11 @@ export default function CreateDevicePage() {
                                 <p className="text-xs font-semibold text-blue-800">{t('createDevice.paymentRequired', 'Payment Required')}</p>
                                 <p className="text-[10px] text-blue-700 mt-0.5">
                                     {(() => {
-                                        const currentCount = devicesPerType[selectedType?.id] || 0;
-                                        const isFirstDevice = currentCount === 0;
+                                        const currentActiveCount = activeDevicesPerType[selectedType?.id] || 0;
+                                        const isFirstDevice = currentActiveCount === 0;
                                         return isFirstDevice 
                                             ? t('createDevice.firstDeviceFee', `First ${selectedType?.name || 'device'} - Registration: ${paymentAmount} ${planSettings?.currency || 'RWF'}`)
-                                            : t('createDevice.extraDeviceFee', `Additional ${selectedType?.name || 'device'} - Extra fee: ${paymentAmount} ${planSettings?.currency || 'RWF'}`);
+                                            : t('createDevice.secondDeviceFee', `Second ${selectedType?.name || 'device'} - Registration: ${paymentAmount} ${planSettings?.currency || 'RWF'}`);
                                     })()}
                                 </p>
                             </div>
@@ -395,90 +437,95 @@ export default function CreateDevicePage() {
                                     </p>
                                 </div>
 
-                                {/* Title Field */}
-                                <div>
-                                    <label htmlFor="title" className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">
-                                        {t('createDevice.deviceTitle', 'Title')} <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        id="title"
-                                        type="text"
-                                        value={title}
-                                        onChange={(e) => {
-                                            setTitle(e.target.value);
-                                            if (titleError) setTitleError(null);
-                                        }}
-                                        className={`${inputClass} ${titleError ? 'border-red-500' : ''}`}
-                                        placeholder={t('createDevice.titlePlaceholder', 'e.g., iPhone 13 Pro Max 256GB')}
-                                        required
-                                    />
-                                    <p className="mt-1 text-[10px] text-gray-400">
-                                        {t('createDevice.titleDesc', 'A descriptive title helps buyers find your device')}
-                                    </p>
-                                    {titleError && (
-                                        <p className="mt-1 text-xs text-red-600">{titleError}</p>
-                                    )}
-                                </div>
-
-                                {/* Dynamic Fields Section */}
-                                {selectedType && selectedType.fields && selectedType.fields.length > 0 && (
-                                    <div className="border border-gray-200 bg-gray-50 p-3">
-                                        <div className="flex items-center gap-1.5 mb-2">
-                                            <svg className="h-3.5 w-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 12h16M4 18h16" />
-                                            </svg>
-                                            <h3 className="text-xs font-semibold text-gray-900">{t('createDevice.deviceSpecs', 'Device Specifications')}</h3>
+                                {!limitReached && (
+                                    <>
+                                        {/* Title Field */}
+                                        <div>
+                                            <label htmlFor="title" className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">
+                                                {t('createDevice.deviceTitle', 'Title')} <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                id="title"
+                                                type="text"
+                                                value={title}
+                                                onChange={(e) => {
+                                                    setTitle(e.target.value);
+                                                    if (titleError) setTitleError(null);
+                                                }}
+                                                className={`${inputClass} ${titleError ? 'border-red-500' : ''}`}
+                                                placeholder={t('createDevice.titlePlaceholder', 'e.g., iPhone 13 Pro Max 256GB')}
+                                                required
+                                            />
+                                            <p className="mt-1 text-[10px] text-gray-400">
+                                                {t('createDevice.titleDesc', 'A descriptive title helps buyers find your device')}
+                                            </p>
+                                            {titleError && (
+                                                <p className="mt-1 text-xs text-red-600">{titleError}</p>
+                                            )}
                                         </div>
-                                        <div className="space-y-3">
-                                            {selectedType.fields.map((f) => (
-                                                <div key={f.id}>
-                                                    <label htmlFor={`field-${f.key}`} className="block text-[10px] font-medium text-gray-500 mb-0.5">
-                                                        {f.label}{f.required ? <span className="text-red-500 ml-0.5">*</span> : <span className="text-gray-400 text-[10px] ml-1">(Optional)</span>}
-                                                    </label>
-                                                    <input
-                                                        id={`field-${f.key}`}
-                                                        type="text"
-                                                        value={fieldValues[f.key] ?? ''}
-                                                        onChange={(e) => setField(f.key, e.target.value)}
-                                                        className={inputClass}
-                                                        placeholder={f.key.replace(/_/g, ' ')}
-                                                        required={Boolean(f.required)}
-                                                    />
-                                                    {f.dataType === 'ENUM' && f.options && f.options.length > 0 && (
-                                                        <p className="mt-0.5 text-[10px] text-gray-400">
-                                                            Options: {f.options.join(', ')}
-                                                        </p>
-                                                    )}
+
+                                        {/* Dynamic Fields Section */}
+                                        {selectedType && selectedType.fields && selectedType.fields.length > 0 && (
+                                            <div className="border border-gray-200 bg-gray-50 p-3">
+                                                <div className="flex items-center gap-1.5 mb-2">
+                                                    <svg className="h-3.5 w-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 12h16M4 18h16" />
+                                                    </svg>
+                                                    <h3 className="text-xs font-semibold text-gray-900">{t('createDevice.deviceSpecs', 'Device Specifications')}</h3>
                                                 </div>
-                                            ))}
+                                                <div className="space-y-3">
+                                                    {selectedType.fields.map((f) => (
+                                                        <div key={f.id}>
+                                                            <label htmlFor={`field-${f.key}`} className="block text-[10px] font-medium text-gray-500 mb-0.5">
+                                                                {f.label}{f.required ? <span className="text-red-500 ml-0.5">*</span> : <span className="text-gray-400 text-[10px] ml-1">(Optional)</span>}
+                                                            </label>
+                                                            <input
+                                                                id={`field-${f.key}`}
+                                                                type="text"
+                                                                value={fieldValues[f.key] ?? ''}
+                                                                onChange={(e) => setField(f.key, e.target.value)}
+                                                                className={inputClass}
+                                                                placeholder={f.key.replace(/_/g, ' ')}
+                                                                required={Boolean(f.required)}
+                                                            />
+                                                            {f.dataType === 'ENUM' && f.options && f.options.length > 0 && (
+                                                                <p className="mt-0.5 text-[10px] text-gray-400">
+                                                                    Options: {f.options.join(', ')}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Image Upload Section */}
+                                        <ImageUploader
+                                            images={images}
+                                            setImages={setImages}
+                                            imagePreviews={imagePreviews}
+                                            setImagePreviews={setImagePreviews}
+                                            maxImages={5}
+                                            label="Device Images"
+                                            allowCamera={true}
+                                            cameraText="Take photo"
+                                        />
+
+                                        {/* Submit Button */}
+                                        <div className="pt-2">
+                                            <Button
+                                                type="submit"
+                                                fullWidth
+                                                loading={submitLoading}
+                                                loadingText={t('createDevice.creating', 'Creating...')}
+                                                disabled={limitReached}
+                                                className="rounded-none text-sm py-1.5 bg-gray-900 hover:bg-gray-800"
+                                            >
+                                                {t('createDevice.submit', 'Create Device')}
+                                            </Button>
                                         </div>
-                                    </div>
+                                    </>
                                 )}
-
-                                {/* Image Upload Section */}
-                                <ImageUploader
-                                    images={images}
-                                    setImages={setImages}
-                                    imagePreviews={imagePreviews}
-                                    setImagePreviews={setImagePreviews}
-                                    maxImages={5}
-                                    label="Device Images"
-                                    allowCamera={true}
-                                    cameraText="Take photo"
-                                />
-
-                                {/* Submit Button */}
-                                <div className="pt-2">
-                                    <Button
-                                        type="submit"
-                                        fullWidth
-                                        loading={submitLoading}
-                                        loadingText={t('createDevice.creating', 'Creating...')}
-                                        className="rounded-none text-sm py-1.5 bg-gray-900 hover:bg-gray-800"
-                                    >
-                                        {t('createDevice.submit', 'Create Device')}
-                                    </Button>
-                                </div>
                             </form>
                         </div>
                     </div>

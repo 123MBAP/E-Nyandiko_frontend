@@ -248,31 +248,48 @@ export default function SellerDevicesPage() {
 
                                         return (
                                             <div key={entry.device?.id || entry.accessId} className="bg-white border border-gray-200 overflow-hidden">
-                                                <div className="p-4">
-                                                    <div className="flex items-start justify-between mb-2">
-                                                        <div className="flex-1">
-                                                            <h3 className="text-sm font-semibold text-gray-900">
-                                                                {entry.device?.title || entry.device?.deviceType?.name || 'Device'}
-                                                            </h3>
-                                                            <p className="text-[10px] text-gray-500 mt-0.5">{entry.device?.deviceType?.name || t('sellerDevices.device', 'Device')}</p>
-                                                        </div>
-                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border border-purple-200 text-purple-700 bg-purple-50">
-                                                            {t('sellerDevices.shared', 'Shared')}
-                                                        </span>
+                                                <div className="p-4 flex gap-3 items-start border-b border-gray-100">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-12 h-12 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {entry.device?.images && entry.device.images.length > 0 ? (
+                                                            <img
+                                                                src={entry.device.images[0].url}
+                                                                alt={entry.device.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
                                                     </div>
 
-                                                    <div className="space-y-1 text-[10px] text-gray-600 mb-3">
-                                                        <p>
-                                                            <span className="font-medium">{t('sellerDevices.owner', 'Owner')}:</span> {entry.device?.owner?.user?.fullName || entry.device?.owner?.businessName || t('sellerDevices.unknownOwner', 'Unknown')}
-                                                        </p>
-                                                        <p>
-                                                            <span className="font-medium">{t('sellerDevices.email', 'Email')}:</span> {entry.device?.owner?.user?.email || t('sellerDevices.noEmail', 'No email provided')}
-                                                        </p>
-                                                        {entry.sharedAt && (
-                                                            <p>
-                                                                <span className="font-medium">{t('sellerDevices.sharedAt', 'Shared on')}:</span> {formatDate(entry.sharedAt, i18n.language)}
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                                                            <div className="flex-1 min-w-0">
+                                                                <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                    {entry.device?.title || entry.device?.deviceType?.name || 'Device'}
+                                                                </h3>
+                                                                <p className="text-[10px] text-gray-500 mt-0.5">{entry.device?.deviceType?.name || t('sellerDevices.device', 'Device')}</p>
+                                                            </div>
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border border-purple-200 text-purple-700 bg-purple-50 flex-shrink-0">
+                                                                {t('sellerDevices.shared', 'Shared')}
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="space-y-0.5 text-[10px] text-gray-600">
+                                                            <p className="truncate">
+                                                                <span className="font-medium">{t('sellerDevices.owner', 'Owner')}:</span> {entry.device?.owner?.user?.fullName || entry.device?.owner?.businessName || t('sellerDevices.unknownOwner', 'Unknown')}
                                                             </p>
-                                                        )}
+                                                            <p className="truncate">
+                                                                <span className="font-medium">{t('sellerDevices.email', 'Email')}:</span> {entry.device?.owner?.user?.email || t('sellerDevices.noEmail', 'No email provided')}
+                                                            </p>
+                                                            {entry.sharedAt && (
+                                                                <p>
+                                                                    <span className="font-medium">{t('sellerDevices.sharedAt', 'Shared on')}:</span> {formatDate(entry.sharedAt, i18n.language)}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </div>
 
@@ -280,7 +297,7 @@ export default function SellerDevicesPage() {
                                                     <div className="px-4 pb-4">
                                                         <div className="flex gap-2">
                                                             <Link
-                                                                to={`/seller/devices/${firstActiveDeviceId}`}
+                                                                to={`/seller/devices/${entry.device?.id}`}
                                                                 state={{ from: '/seller/devices', initialMode: 'BUY', selectedSharedExchangeDeviceId: entry.device?.id, selectedSharedExchangeDevice: entry.device }}
                                                                 className="flex-1 text-center px-2 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800"
                                                             >
@@ -289,19 +306,21 @@ export default function SellerDevicesPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setExpandedExchangeAccessId(entry.accessId)}
-                                                                className="flex-1 text-center px-2 py-1.5 text-xs font-medium border border-gray-300 text-gray-700 rounded-none hover:bg-gray-50"
+                                                                disabled={activeDevices.length === 0}
+                                                                className={`flex-1 text-center px-2 py-1.5 text-xs font-medium rounded-none ${
+                                                                    activeDevices.length === 0
+                                                                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed opacity-60 border border-gray-200'
+                                                                        : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
+                                                                }`}
                                                             >
                                                                 {t('sellerDevices.exchangeWithShopDevice', 'Exchange')}
                                                             </button>
                                                         </div>
 
                                                         {activeDevices.length === 0 && (
-                                                            <Link
-                                                                to="/seller/devices/new"
-                                                                className="block text-center mt-2 px-2 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800"
-                                                            >
-                                                                {t('sellerDevices.createShopDevice', 'Create a shop device first')}
-                                                            </Link>
+                                                            <p className="text-[10px] text-gray-500 mt-2 text-center">
+                                                                {t('sellerDevices.createShopDeviceForExchange', 'To exchange, create an active shop device first.')}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 ) : (
@@ -462,22 +481,102 @@ export default function SellerDevicesPage() {
                                                     to={`/seller/devices/${device.id}`}
                                                     className="group block bg-white border border-gray-200 hover:border-gray-300 transition-all duration-150"
                                                 >
-                                                    <div className="p-4">
-                                                        <div className="flex items-start justify-between mb-2">
-                                                            <div className="flex-1">
-                                                                <h3 className="text-sm font-semibold text-gray-900">
+                                                    <div className="p-4 flex gap-4 items-start">
+                                                        {/* Device Image Thumbnail */}
+                                                        <div className="w-14 h-14 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                            {device.images && device.images.length > 0 ? (
+                                                                <img
+                                                                    src={device.images[0].url}
+                                                                    alt={device.title}
+                                                                    className="w-full h-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                                </svg>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-start justify-between mb-1.5 gap-2">
+                                                                <h3 className="text-sm font-semibold text-gray-900 truncate">
                                                                     {device.deviceType?.name || 'Device'}
                                                                 </h3>
+                                                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border flex-shrink-0 ${getStatusColor(device.status)}`}>
+                                                                    {getStatusIcon(device.status)}
+                                                                    {device.status}
+                                                                </span>
                                                             </div>
-                                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
+
+                                                            <p className="text-xs text-gray-600 mb-2 truncate">
+                                                                {device.title || device.id}
+                                                            </p>
+
+                                                            <div className="space-y-0.5 text-[10px] text-gray-500">
+                                                                {device.price && (
+                                                                    <p>
+                                                                        <span className="font-medium">{t('sellerDevices.price', 'Price')}:</span> {device.price} {device.currency || 'RWF'}
+                                                                    </p>
+                                                                )}
+                                                                {device.createdAt && (
+                                                                    <p>
+                                                                        <span className="font-medium">{t('sellerDevices.created', 'Created')}:</span> {formatDate(device.createdAt, i18n.language)}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="mt-3 pt-2 border-t border-gray-100">
+                                                                <span className="inline-flex items-center text-xs text-gray-700 group-hover:text-gray-900">
+                                                                    {t('sellerDevices.viewDetails', 'View Details')}
+                                                                    <svg className="ml-1 w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
+                                                                    </svg>
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </Link>
+                                            );
+                                        }
+
+                                        return (
+                                            <div
+                                                key={device.id}
+                                                className="bg-white border border-gray-200 overflow-hidden"
+                                            >
+                                                <div className="p-4 flex gap-4 items-start border-b border-gray-100">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-14 h-14 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {device.images && device.images.length > 0 ? (
+                                                            <img
+                                                                src={device.images[0].url}
+                                                                alt={device.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-start justify-between mb-1.5 gap-2">
+                                                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                {device.deviceType?.name || 'Device'}
+                                                            </h3>
+                                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border flex-shrink-0 ${getStatusColor(device.status)}`}>
                                                                 {getStatusIcon(device.status)}
                                                                 {device.status}
                                                             </span>
                                                         </div>
 
-                                                        <p className="text-xs text-gray-600 mb-2">
+                                                        <Link
+                                                            to={`/seller/devices/${device.id}`}
+                                                            className="block text-xs text-gray-600 mb-2 truncate hover:underline"
+                                                        >
                                                             {device.title || device.id}
-                                                        </p>
+                                                        </Link>
 
                                                         <div className="space-y-0.5 text-[10px] text-gray-500">
                                                             {device.price && (
@@ -491,92 +590,40 @@ export default function SellerDevicesPage() {
                                                                 </p>
                                                             )}
                                                         </div>
-
-                                                        <div className="mt-3 pt-2 border-t border-gray-100">
-                                                            <span className="inline-flex items-center text-xs text-gray-700 group-hover:text-gray-900">
-                                                                {t('sellerDevices.viewDetails', 'View Details')}
-                                                                <svg className="ml-1 w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
-                                                                </svg>
-                                                            </span>
-                                                        </div>
                                                     </div>
-                                                </Link>
-                                            );
-                                        }
+                                                </div>
 
-                                        return (
-                                            <div
-                                                key={device.id}
-                                                className="bg-white border border-gray-200 overflow-hidden"
-                                            >
-                                                <Link
-                                                    to={`/seller/devices/${device.id}`}
-                                                    className="block p-4"
-                                                >
-                                                    <div className="flex items-start justify-between mb-2">
-                                                        <div className="flex-1">
-                                                            <h3 className="text-sm font-semibold text-gray-900">
-                                                                {device.deviceType?.name || 'Device'}
-                                                            </h3>
-                                                        </div>
-                                                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
-                                                            {getStatusIcon(device.status)}
-                                                            {device.status}
-                                                        </span>
-                                                    </div>
+                                                <div className="px-4 py-3 bg-gray-50 flex items-center justify-between gap-2">
+                                                    <Link
+                                                        to={`/seller/devices/${device.id}`}
+                                                        className="text-xs text-gray-700 hover:text-gray-900"
+                                                    >
+                                                        {t('sellerDevices.viewDetails', 'View Details')}
+                                                    </Link>
 
-                                                    <p className="text-xs text-gray-600 mb-2">
-                                                        {device.title || device.id}
-                                                    </p>
-
-                                                    <div className="space-y-0.5 text-[10px] text-gray-500">
-                                                        {device.price && (
-                                                            <p>
-                                                                <span className="font-medium">{t('sellerDevices.price', 'Price')}:</span> {device.price} {device.currency || 'RWF'}
-                                                            </p>
-                                                        )}
-                                                        {device.createdAt && (
-                                                            <p>
-                                                                <span className="font-medium">{t('sellerDevices.created', 'Created')}:</span> {formatDate(device.createdAt, i18n.language)}
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </Link>
-
-                                                <div className="px-4 pb-4 pt-2 border-t border-gray-100">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <Link
-                                                            to={`/seller/devices/${device.id}`}
-                                                            className="text-xs text-gray-700 hover:text-gray-900"
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                                handleEditDevice(device);
+                                                            }}
+                                                            className="px-2 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 bg-white hover:bg-gray-50"
                                                         >
-                                                            {t('sellerDevices.viewDetails', 'View Details')}
-                                                        </Link>
-
-                                                        <div className="flex items-center gap-1.5">
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.preventDefault();
-                                                                    e.stopPropagation();
-                                                                    handleEditDevice(device);
-                                                                }}
-                                                                className="px-2 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 hover:bg-gray-50"
-                                                            >
-                                                                {t('common.edit', 'Edit')}
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.preventDefault();
-                                                                    e.stopPropagation();
-                                                                    handleDeleteDevice(device);
-                                                                }}
-                                                                className="px-2 py-1 text-[10px] font-medium border border-red-200 text-red-700 hover:bg-red-50"
-                                                            >
-                                                                {t('common.delete', 'Delete')}
-                                                            </button>
-                                                        </div>
+                                                            {t('common.edit', 'Edit')}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                                handleDeleteDevice(device);
+                                                            }}
+                                                            className="px-2 py-1 text-[10px] font-medium border border-red-200 text-red-700 bg-white hover:bg-red-50"
+                                                        >
+                                                            {t('common.delete', 'Delete')}
+                                                        </button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -596,40 +643,54 @@ export default function SellerDevicesPage() {
                                     </span>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {soldDevices.map((device) => (
+                                     {soldDevices.map((device) => (
                                         <div
                                             key={device.id}
                                             className="bg-gray-50 border border-gray-200 overflow-hidden"
                                         >
-                                            <div className="p-4">
-                                                <div className="flex items-start justify-between mb-2">
-                                                    <div className="flex-1">
-                                                        <h3 className="text-sm font-semibold text-gray-900">
+                                            <div className="p-4 flex gap-4 items-start">
+                                                {/* Device Image Thumbnail */}
+                                                <div className="w-14 h-14 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                    {device.images && device.images.length > 0 ? (
+                                                        <img
+                                                            src={device.images[0].url}
+                                                            alt={device.title}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                        </svg>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-start justify-between mb-1.5 gap-2">
+                                                        <h3 className="text-sm font-semibold text-gray-900 truncate">
                                                             {device.deviceType?.name || 'Device'}
                                                         </h3>
+                                                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border flex-shrink-0 ${getStatusColor(device.status)}`}>
+                                                            {getStatusIcon(device.status)}
+                                                            {device.status}
+                                                        </span>
                                                     </div>
-                                                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
-                                                        {getStatusIcon(device.status)}
-                                                        {device.status}
-                                                    </span>
-                                                </div>
 
-                                                <p className="text-xs text-gray-600 mb-2">
-                                                    {device.title || device.id}
-                                                </p>
+                                                    <p className="text-xs text-gray-600 mb-2 truncate">
+                                                        {device.title || device.id}
+                                                    </p>
 
-                                                <div className="space-y-0.5 text-[10px] text-gray-500">
-                                                    {device.price && (
-                                                        <p>
-                                                            <span className="font-medium">{t('sellerDevices.soldFor', 'Sold for')}:</span> {device.price} {device.currency || 'RWF'}
-                                                        </p>
-                                                    )}
-                                                    {device.updatedAt && (
-                                                        <p>
-                                                            <span className="font-medium">{t('sellerDevices.soldOn', 'Sold on')}:</span> {formatDate(device.updatedAt, i18n.language)}
-                                                        </p>
-                                                    )}
-                                                </div>
+                                                    <div className="space-y-0.5 text-[10px] text-gray-500">
+                                                        {device.price && (
+                                                            <p>
+                                                                <span className="font-medium">{t('sellerDevices.soldFor', 'Sold for')}:</span> {device.price} {device.currency || 'RWF'}
+                                                            </p>
+                                                        )}
+                                                        {device.updatedAt && (
+                                                            <p>
+                                                                <span className="font-medium">{t('sellerDevices.soldOn', 'Sold on')}:</span> {formatDate(device.updatedAt, i18n.language)}
+                                                            </p>
+                                                        )}
+                                                    </div>
 
                                                 {device.agreements?.[0]?.id && (
                                                     <div className="mt-3 pt-2 border-t border-gray-200">
@@ -648,6 +709,7 @@ export default function SellerDevicesPage() {
                                                 )}
                                             </div>
                                         </div>
+                                    </div>
                                     ))}
                                 </div>
                             </div>

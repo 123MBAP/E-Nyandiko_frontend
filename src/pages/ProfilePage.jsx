@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import * as sellerApi from '../api/sellerApi';
 import * as authApi from '../api/authApi';
@@ -10,6 +11,8 @@ import MessageAlert from '@/components/MessageAlert';
 export default function ProfilePage() {
     const { user, type, updateUser } = useAuth();
     const isSeller = type === 'SHOP';
+    const location = useLocation();
+    const requiredProfileCompletion = location.state?.requiredProfileCompletion;
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -203,12 +206,6 @@ export default function ProfilePage() {
         }
     }
 
-    if (loading) return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-            <LoadingLogo fullScreen />
-        </div>
-    );
-
     return (
         <div className="min-h-screen bg-gray-50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -221,7 +218,9 @@ export default function ProfilePage() {
                                 Manage your account and business information
                             </p>
                         </div>
-                        {isSeller && !isEditing && (
+
+                        
+                        {isSeller && !isEditing && !loading && (
                             <button
                                 className="inline-flex items-center px-3 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800 transition-colors"
                                 onClick={() => setIsEditing(true)}
@@ -234,6 +233,25 @@ export default function ProfilePage() {
                         )}
                     </div>
                 </div>
+
+                {/* Profile Completion Warning */}
+                {requiredProfileCompletion && (
+                    <div className="mb-5 border border-yellow-200 bg-yellow-50 p-4">
+                        <div className="flex items-start gap-3">
+                            <div className="bg-yellow-100 border border-yellow-200 p-1.5 shrink-0">
+                                <svg className="w-4 h-4 text-yellow-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                                </svg>
+                            </div>
+                            <div className="flex-1">
+                                <h3 className="text-sm font-semibold text-yellow-800 mb-1">Complete Your Profile</h3>
+                                <p className="text-xs text-yellow-700">
+                                    Please fill in all profile information to create an agreement.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Error/Success Messages */}
                 {error && (
@@ -248,7 +266,15 @@ export default function ProfilePage() {
                     />
                 )}
 
+                {/* Loading State */}
+                {loading && (
+                    <div className="flex justify-center py-12">
+                        <LoadingLogo />
+                    </div>
+                )}
+
                 {/* Profile Cards Grid */}
+                {!loading && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     {/* Account Information Card - Minimal */}
                     <div className="bg-white border border-gray-200 shadow-sm overflow-hidden">
@@ -734,6 +760,7 @@ export default function ProfilePage() {
                         </div>
                     )}
                 </div>
+                )}
             </div>
         </div>
     );

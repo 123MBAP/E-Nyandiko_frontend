@@ -391,22 +391,40 @@ export default function SellerDashboardPage() {
                                                 to={`/seller/devices/${device.id}`}
                                                 className="block px-4 py-3 hover:bg-gray-50 transition-colors"
                                             >
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-medium text-gray-900">
-                                                        {device.deviceType?.name || 'Device'}
-                                                    </h3>
-                                                    <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
-                                                        {device.status}
-                                                    </span>
+                                                <div className="flex gap-3 items-start">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-10 h-10 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {device.images && device.images.length > 0 ? (
+                                                            <img
+                                                                src={device.images[0].url}
+                                                                alt={device.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center justify-between mb-0.5">
+                                                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                {device.deviceType?.name || 'Device'}
+                                                            </h3>
+                                                            <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(device.status)}`}>
+                                                                {device.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-xs text-gray-600 mb-0.5 truncate">
+                                                            {device.title || device.id}
+                                                        </p>
+                                                        {device.createdAt && (
+                                                            <p className="text-[10px] text-gray-400">
+                                                                {t('sellerDevices.created', 'Created')}: {formatDate(device.createdAt, i18n.language)}
+                                                            </p>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                                <p className="text-xs text-gray-600 mb-1">
-                                                    {device.title || device.id}
-                                                </p>
-                                                {device.createdAt && (
-                                                    <p className="text-[10px] text-gray-400">
-                                                        {t('sellerDevices.created', 'Created')}: {formatDate(device.createdAt, i18n.language)}
-                                                    </p>
-                                                )}
                                             </Link>
                                         ))
                                     )}
@@ -435,20 +453,38 @@ export default function SellerDashboardPage() {
                                                 rel="noopener noreferrer"
                                                 className="block px-4 py-3 hover:bg-gray-50 transition-colors"
                                             >
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-medium text-gray-900">
-                                                        {agreement.device?.title || agreement.device?.deviceType?.name || 'Agreement'}
-                                                    </h3>
-                                                    <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(agreement.status)}`}>
-                                                        {agreement.status}
-                                                    </span>
+                                                <div className="flex gap-3 items-start">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-10 h-10 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {agreement.device?.images && agreement.device.images.length > 0 ? (
+                                                            <img
+                                                                src={agreement.device.images[0].url}
+                                                                alt={agreement.device.title || 'Device'}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center justify-between mb-0.5">
+                                                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                {agreement.device?.title || agreement.device?.deviceType?.name || 'Agreement'}
+                                                            </h3>
+                                                            <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(agreement.status)}`}>
+                                                                {agreement.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-xs text-gray-600 mb-0.5">
+                                                            Amount: {agreement.price} {agreement.currency}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-400">
+                                                            ID: {agreement.id.slice(0, 8)}...
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <p className="text-xs text-gray-600 mb-1">
-                                                    Amount: {agreement.price} {agreement.currency}
-                                                </p>
-                                                <p className="text-[10px] text-gray-400">
-                                                    ID: {agreement.id.slice(0, 8)}...
-                                                </p>
                                             </Link>
                                         ))
                                     )}

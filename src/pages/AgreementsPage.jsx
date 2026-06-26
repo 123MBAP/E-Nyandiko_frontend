@@ -36,60 +36,74 @@ function AgreementCard({ agreement }) {
             to={`/agreements/${agreement.id}/pdf`}
             className="group block bg-white border border-gray-200 hover:border-gray-300 transition-all duration-150"
         >
-            <div className="p-4">
-                {/* Header with status badge */}
-                <div className="flex items-start justify-between mb-2">
-                    <div className="flex-1">
-                        <h3 className="text-sm font-semibold text-gray-900 line-clamp-1">
+            <div className="p-4 flex gap-4 items-start">
+                {/* Device Image Thumbnail */}
+                <div className="w-14 h-14 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                    {agreement.device?.images && agreement.device.images.length > 0 ? (
+                        <img
+                            src={agreement.device.images[0].url}
+                            alt={agreement.device.title || 'Device'}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                    )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                    {/* Header with status badge */}
+                    <div className="flex items-start justify-between mb-1 gap-2">
+                        <h3 className="text-sm font-semibold text-gray-900 truncate">
                             {agreement.device?.title || agreement.device?.deviceType?.name || 'Device Agreement'}
                         </h3>
+                        <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border flex-shrink-0 ${getStatusColor(agreement.status)}`}>
+                            {agreement.status}
+                        </span>
                     </div>
-                    <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border ${getStatusColor(agreement.status)}`}>
-                        {agreement.status}
-                    </span>
-                </div>
 
-                {/* Amount */}
-                <div className="mb-3">
-                    <span className="text-xl font-bold text-gray-900">
-                        {agreement.price} {agreement.currency}
-                    </span>
-                </div>
-
-                {/* Details grid */}
-                <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                    <div>
-                        <p className="text-gray-400 text-[10px] uppercase tracking-wider mb-0.5">Created</p>
-                        <p className="text-gray-700">{formatDate(agreement.createdAt)}</p>
+                    {/* Amount */}
+                    <div className="mb-2">
+                        <span className="text-base font-bold text-gray-900">
+                            {agreement.price} {agreement.currency}
+                        </span>
                     </div>
-                    {agreement.status === 'ACCEPTED' && agreement.acceptedAt && (
+
+                    {/* Details grid */}
+                    <div className="grid grid-cols-2 gap-2 text-[10px] text-gray-600">
                         <div>
-                            <p className="text-gray-400 text-[10px] uppercase tracking-wider mb-0.5">Confirmed</p>
-                            <p className="text-gray-700">{formatDate(agreement.acceptedAt)}</p>
+                            <span className="text-gray-400 block uppercase tracking-wider text-[8px]">Created</span>
+                            <span className="font-medium text-gray-700">{formatDate(agreement.createdAt)}</span>
                         </div>
-                    )}
-                    <div>
-                        <p className="text-gray-400 text-[10px] uppercase tracking-wider mb-0.5">
-                            {agreement._role === 'SELLER' ? 'Client' : 'Vendor'}
-                        </p>
-                        <p className="text-gray-700 truncate">{counterpartyName}</p>
+                        {agreement.status === 'ACCEPTED' && agreement.acceptedAt ? (
+                            <div>
+                                <span className="text-gray-400 block uppercase tracking-wider text-[8px]">Confirmed</span>
+                                <span className="font-medium text-gray-700">{formatDate(agreement.acceptedAt)}</span>
+                            </div>
+                        ) : (
+                            <div>
+                                <span className="text-gray-400 block uppercase tracking-wider text-[8px]">ID</span>
+                                <span className="font-medium text-gray-500 font-mono">{agreement.id.slice(0, 8)}...</span>
+                            </div>
+                        )}
+                        <div className="col-span-2">
+                            <span className="text-gray-400 block uppercase tracking-wider text-[8px]">
+                                {agreement._role === 'SELLER' ? 'Client' : 'Vendor'}
+                            </span>
+                            <span className="font-medium text-gray-700 truncate block">{counterpartyName}</span>
+                        </div>
                     </div>
-                    <div>
-                        <p className="text-gray-400 text-[10px] uppercase tracking-wider mb-0.5">ID</p>
-                        <code className="text-[10px] text-gray-500 bg-gray-50 px-1 py-0.5 border border-gray-200">
-                            {agreement.id.slice(0, 8)}...
-                        </code>
-                    </div>
-                </div>
 
-                {/* View link */}
-                <div className="pt-2 border-t border-gray-100">
-                    <span className="inline-flex items-center text-xs font-medium text-gray-700 group-hover:text-gray-900">
-                        View PDF
-                        <svg className="ml-1 w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                        </svg>
-                    </span>
+                    {/* View link */}
+                    <div className="pt-2 mt-2 border-t border-gray-100">
+                        <span className="inline-flex items-center text-xs font-medium text-gray-700 group-hover:text-gray-900">
+                            View PDF
+                            <svg className="ml-1 w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                            </svg>
+                        </span>
+                    </div>
                 </div>
             </div>
         </Link>

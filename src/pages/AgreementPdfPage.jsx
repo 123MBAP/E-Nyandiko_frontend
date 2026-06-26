@@ -49,6 +49,7 @@ function PdfControls({ agreementId, docToken }) {
         const qs = new URLSearchParams();
         if (token) qs.set('token', token);
         if (download) qs.set('download', 'true');
+        qs.set('_t', String(Date.now())); // Cache buster
         const query = qs.toString();
         return `/api/agreements/${encodeURIComponent(agreementId)}/document${query ? `?${query}` : ''}`;
     };
@@ -197,10 +198,6 @@ export default function AgreementPdfPage() {
         };
     }, [agreement?.id]);
 
-    if (loading) {
-        return <LoadingLogo fullScreen label="Loading agreement..." />;
-    }
-
     return (
         <div className="min-h-screen bg-gray-50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -251,6 +248,13 @@ export default function AgreementPdfPage() {
                 {/* Error Display */}
                 {error && (
                     <ErrorAlert className="mb-5" message={error} />
+                )}
+
+                {/* Loading State */}
+                {loading && (
+                    <div className="flex justify-center py-12">
+                        <LoadingLogo label="Loading agreement..." />
+                    </div>
                 )}
 
                 {/* PDF Viewer */}

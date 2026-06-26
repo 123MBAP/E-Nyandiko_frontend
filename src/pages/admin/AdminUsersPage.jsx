@@ -79,7 +79,13 @@ export default function AdminUsersPage() {
         }
     }
 
-    if (loading) return <LoadingLogo />;
+      if (loading) {
+          return (
+              <div className="flex justify-center py-24">
+                  <LoadingLogo />
+              </div>
+          );
+      }
 
     return (
         <div className="space-y-6">

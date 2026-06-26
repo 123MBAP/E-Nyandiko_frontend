@@ -123,7 +123,7 @@ export default function SubscribersPage() {
 
     if (loading) {
         return (
-            <div className="flex justify-center py-12">
+            <div className="flex justify-center py-24">
                 <LoadingLogo />
             </div>
         );

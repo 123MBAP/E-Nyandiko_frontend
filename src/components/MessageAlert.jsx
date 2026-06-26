@@ -29,7 +29,11 @@ const VARIANTS = {
 function isRetryableMessage(msg) {
     const text = String(msg || '');
     return text.includes('No internet connection') || text.includes('Server is not responding') ||
-        text.includes(OFFLINE_MESSAGE) || text.includes(SERVER_MESSAGE);
+        text.includes(OFFLINE_MESSAGE) || text.includes(SERVER_MESSAGE) ||
+        text.toLowerCase().includes('database server is unreachable') ||
+        text.toLowerCase().includes('database is running') ||
+        text.toLowerCase().includes('database connection failed') ||
+        text.toLowerCase().includes('timed out');
 }
 
 function normalizeLines(value) {
@@ -50,8 +54,8 @@ function normalizeLines(value) {
         if (value.message) {
             return [value.message];
         }
-        return Object.entries(value).flatMap(([key, item]) =>
-            normalizeLines(item).map((line) => `${key}: ${line}`)
+        return Object.entries(value).flatMap(([, item]) =>
+            normalizeLines(item)
         );
     }
     return [String(value)];
