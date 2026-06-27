@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import * as agreementApi from '@/api/agreementApi';
 import { formatApiError } from '@/utils/formatters';
 import AgreementPrintContent from '@/components/AgreementPrintContent';
-import { detectIOS, downloadPdfBlob, openPdfBlob } from '@/utils/pdfExport';
+import { detectIOS, downloadPdfBlob, openPdfBlob, downloadPdfFromElement, openPdfFromElement } from '@/utils/pdfExport';
 import logo from '@/images/E-Nyandiko.png';
 
 // ─── iOS-safe PDF view/save controls (Compact) ─────────────────────────────────
 
-function ApprovePdfControls({ agreement, approvalToken }) {
+function ApprovePdfControls({ agreement, approvalToken, printRef }) {
     const [action, setAction] = useState(null);
     const [iosHint, setIosHint] = useState('');
     const isIOS = detectIOS();
@@ -47,6 +47,18 @@ function ApprovePdfControls({ agreement, approvalToken }) {
 
         try {
             const url = buildDocumentUrl(type === 'SAVE');
+            
+            // Check if server-side PDF generation works
+            const response = await fetch(url, { method: 'GET' });
+            if (!response.ok) {
+                throw new Error(`Server returned status ${response.status}`);
+            }
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                throw new Error('Server returned JSON error instead of PDF');
+            }
+
+            // If successful, open/save natively (avoiding blob URL blocks and IDM dependencies)
             if (type === 'OPEN') {
                 window.open(url, '_blank', 'noopener,noreferrer');
             } else {
@@ -55,10 +67,14 @@ function ApprovePdfControls({ agreement, approvalToken }) {
                     setIosHint('Tap the Share button (□↑) in Safari, then choose "Save to Files" to save the PDF.');
                 }
             }
-        } catch {
-            const msg = 'PDF download failed. Please try again.';
-            setIosHint(msg);
-            try { alert(msg); } catch { /* ignore */ }
+        } catch (err) {
+            console.warn('Server-side PDF generation failed, falling back to client-side:', err);
+            const filename = `agreement-${agreement.id}.pdf`;
+            if (type === 'OPEN') {
+                await openPdfFromElement(printRef.current, { filename });
+            } else {
+                await downloadPdfFromElement(printRef.current, { filename });
+            }
         } finally {
             setTimeout(() => setAction(null), 1000);
         }
@@ -259,7 +275,7 @@ export default function AgreementApprovePage() {
                                     >
                                         {confirmed ? 'Approved' : 'Approve'}
                                     </Button>
-                                    <ApprovePdfControls agreement={agreement} approvalToken={token} />
+                                    <ApprovePdfControls agreement={agreement} approvalToken={token} printRef={printRef} />
                                 </div>
                             </div>
                         </div>
