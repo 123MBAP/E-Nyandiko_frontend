@@ -51,7 +51,17 @@ function PdfControls({ agreementId, docToken }) {
         if (download) qs.set('download', 'true');
         qs.set('_t', String(Date.now())); // Cache buster
         const query = qs.toString();
-        return `/api/agreements/${encodeURIComponent(agreementId)}/document${query ? `?${query}` : ''}`;
+        
+        const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+        const separator = apiBase.endsWith('/') ? '' : '/';
+        const docPath = `agreements/${encodeURIComponent(agreementId)}/document`;
+        
+        if (apiBase.startsWith('http://') || apiBase.startsWith('https://')) {
+            return `${apiBase}${separator}${docPath}${query ? `?${query}` : ''}`;
+        }
+        
+        const prefix = apiBase.startsWith('/') ? apiBase : `/${apiBase}`;
+        return `${prefix}${separator}${docPath}${query ? `?${query}` : ''}`;
     };
 
     const handleAction = async (type) => {
@@ -62,25 +72,13 @@ function PdfControls({ agreementId, docToken }) {
         setIosHint('');
 
         try {
-            if (isMobile || isIOS) {
-                const url = await buildDocumentUrl(type === 'SAVE');
-                if (type === 'OPEN') {
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                } else {
-                    window.location.href = url;
-                    if (isIOS) {
-                        setIosHint('Tap the Share button (□↑) in Safari, then choose "Save to Files" to save the PDF.');
-                    }
-                }
+            const url = await buildDocumentUrl(type === 'SAVE');
+            if (type === 'OPEN') {
+                window.open(url, '_blank', 'noopener,noreferrer');
             } else {
-                const token = await ensureDocToken();
-                const blob = await agreementApi.getAgreementDocumentPdf(agreementId, token);
-                const filename = `agreement-${agreementId}.pdf`;
-
-                if (type === 'OPEN') {
-                    openPdfBlob(blob);
-                } else {
-                    downloadPdfBlob(blob, filename);
+                window.location.href = url;
+                if (isIOS) {
+                    setIosHint('Tap the Share button (□↑) in Safari, then choose "Save to Files" to save the PDF.');
                 }
             }
         } catch {
