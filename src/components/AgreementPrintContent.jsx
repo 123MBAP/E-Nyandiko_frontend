@@ -123,6 +123,77 @@ export default function AgreementPrintContent({ agreement }) {
     const buyerUser = agreement.buyer?.user;
     const transactionType = termsObj?.transactionType || '-';
 
+    const isBuyTransaction = transactionType === 'BUY';
+
+    const sellerCardTitle = isBuyTransaction
+        ? (termsObj?.client?.fullName || buyerUser?.fullName || '-')
+        : (agreement.seller?.businessName || '-');
+
+    const sellerCardPhoto = isBuyTransaction
+        ? (termsObj?.client?.photo?.url || null)
+        : (agreement.seller?.logoUrl || null);
+
+    const sellerCardPhotoPlaceholder = isBuyTransaction
+        ? t('pdf.buyerPhoto', 'Buyer photo')
+        : t('pdf.sellerLogo', 'Seller logo');
+
+    const sellerCardFields = isBuyTransaction
+        ? [
+            [t('pdf.fullName', 'Contact'), buyerUser?.fullName],
+            [t('pdf.email', 'Email'), buyerUser?.email],
+            [t('pdf.nationalId', 'National ID'), buyerUser?.nationalId],
+            [t('pdf.clientCode', 'Client code'), buyerUser?.clientCode],
+            [t('pdf.location', 'Location'), termsObj?.client?.location],
+          ]
+        : [
+            [t('pdf.tin', 'TIN'), agreement.seller?.tinNumber],
+            [t('pdf.fullName', 'Contact'), sellerUser?.fullName],
+            [t('pdf.email', 'Email'), sellerUser?.email],
+            [t('pdf.phone', 'Phone'), agreement.seller?.phone || sellerUser?.phone],
+            [t('pdf.whatsapp', 'WhatsApp'), agreement.seller?.whatsapp],
+            [t('pdf.location', 'Location'), agreement.seller?.location],
+            [t('pdf.floor', 'Floor'), agreement.seller?.floor],
+          ];
+
+    const buyerCardTitle = isBuyTransaction
+        ? (agreement.seller?.businessName || sellerUser?.fullName || '-')
+        : (buyerUser?.fullName || '-');
+
+    const buyerCardPhoto = isBuyTransaction
+        ? (agreement.seller?.logoUrl || null)
+        : (termsObj?.client?.photo?.url || null);
+
+    const buyerCardPhotoPlaceholder = isBuyTransaction
+        ? t('pdf.sellerLogo', 'Seller logo')
+        : t('pdf.buyerPhoto', 'Buyer photo');
+
+    const buyerCardFields = isBuyTransaction
+        ? [
+            [t('pdf.tin', 'TIN'), agreement.seller?.tinNumber],
+            [t('pdf.fullName', 'Contact'), sellerUser?.fullName],
+            [t('pdf.email', 'Email'), sellerUser?.email],
+            [t('pdf.phone', 'Phone'), agreement.seller?.phone || sellerUser?.phone],
+            [t('pdf.whatsapp', 'WhatsApp'), agreement.seller?.whatsapp],
+            [t('pdf.location', 'Location'), agreement.seller?.location],
+            [t('pdf.floor', 'Floor'), agreement.seller?.floor],
+          ]
+        : [
+            [t('pdf.email', 'Email'), buyerUser?.email],
+            [t('pdf.nationalId', 'National ID'), buyerUser?.nationalId],
+            [t('pdf.clientCode', 'Client code'), buyerUser?.clientCode],
+            [t('pdf.location', 'Location'), termsObj?.client?.location],
+          ];
+
+    const sellerSignatureName = isBuyTransaction
+        ? (termsObj?.client?.fullName || buyerUser?.fullName || '-')
+        : (agreement.seller?.businessName || sellerUser?.fullName || '-');
+
+    const buyerSignatureName = isBuyTransaction
+        ? (agreement.seller?.businessName || sellerUser?.fullName || '-')
+        : (buyerUser?.fullName || '-');
+
+    const showSellerStamp = !isBuyTransaction;
+
     const locale = i18n.language === 'rw' ? 'rw-RW' : 'en-US';
     const createdAt = agreement.createdAt ? new Date(agreement.createdAt).toLocaleString(locale) : '-';
     const acceptedAt = agreement.acceptedAt ? new Date(agreement.acceptedAt).toLocaleString(locale) : '-';
@@ -269,24 +340,16 @@ export default function AgreementPrintContent({ agreement }) {
                                     {t('pdf.sellerInfo', 'Seller / Vendor')}
                                 </div>
                                 <div style={{ fontFamily: "'Georgia', serif", fontSize: '15px', fontWeight: '400', color: '#1a1a1a', marginBottom: '10px', lineHeight: 1.2 }}>
-                                    {agreement.seller?.businessName || '-'}
+                                    {sellerCardTitle}
                                 </div>
 
-                                {sellerLogoUrl
-                                    ? <Img src={sellerLogoUrl} alt="Seller Logo" style={{ width: '72px', height: '88px', objectFit: 'cover', borderRadius: '4px', border: '0.5px solid #d8d5cc', marginBottom: '10px' }} />
-                                    : <PhotoPlaceholder label={t('pdf.sellerLogo', 'Seller logo')} />
+                                {sellerCardPhoto
+                                    ? <Img src={sellerCardPhoto} alt="Seller Photo" style={{ width: '72px', height: '88px', objectFit: 'cover', borderRadius: '4px', border: '0.5px solid #d8d5cc', marginBottom: '10px' }} />
+                                    : <PhotoPlaceholder label={sellerCardPhotoPlaceholder} />
                                 }
 
                                 <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                                    {[
-                                        [t('pdf.tin', 'TIN'), agreement.seller?.tinNumber],
-                                        [t('pdf.fullName', 'Contact'), sellerUser?.fullName],
-                                        [t('pdf.email', 'Email'), sellerUser?.email],
-                                        [t('pdf.phone', 'Phone'), agreement.seller?.phone || sellerUser?.phone],
-                                        [t('pdf.whatsapp', 'WhatsApp'), agreement.seller?.whatsapp],
-                                        [t('pdf.location', 'Location'), agreement.seller?.location],
-                                        [t('pdf.floor', 'Floor'), agreement.seller?.floor],
-                                    ].map(([label, value]) => value ? (
+                                    {sellerCardFields.map(([label, value]) => value ? (
                                         <div key={label} style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '6px', fontSize: '11px' }}>
                                             <span style={{ color: '#888' }}>{label}</span>
                                             <span style={{ color: '#1a1a1a', fontWeight: '500', wordBreak: 'break-word' }}>{value}</span>
@@ -309,21 +372,16 @@ export default function AgreementPrintContent({ agreement }) {
                                     {t('pdf.buyerInfo', 'Buyer / Client')}
                                 </div>
                                 <div style={{ fontFamily: "'Georgia', serif", fontSize: '15px', fontWeight: '400', color: '#1a1a1a', marginBottom: '10px', lineHeight: 1.2 }}>
-                                    {buyerUser?.fullName || '-'}
+                                    {buyerCardTitle}
                                 </div>
 
-                                {buyerPhotoUrl
-                                    ? <Img src={buyerPhotoUrl} alt="Buyer" style={{ width: '72px', height: '88px', objectFit: 'cover', borderRadius: '4px', border: '0.5px solid #d8d5cc', marginBottom: '10px' }} />
-                                    : <PhotoPlaceholder label={t('pdf.buyerPhoto', 'Buyer photo')} />
+                                {buyerCardPhoto
+                                    ? <Img src={buyerCardPhoto} alt="Buyer Photo" style={{ width: '72px', height: '88px', objectFit: 'cover', borderRadius: '4px', border: '0.5px solid #d8d5cc', marginBottom: '10px' }} />
+                                    : <PhotoPlaceholder label={buyerCardPhotoPlaceholder} />
                                 }
 
                                 <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                                    {[
-                                        [t('pdf.email', 'Email'), buyerUser?.email],
-                                        [t('pdf.nationalId', 'National ID'), buyerUser?.nationalId],
-                                        [t('pdf.clientCode', 'Client code'), buyerUser?.clientCode],
-                                        [t('pdf.location', 'Location'), termsObj?.client?.location],
-                                    ].map(([label, value]) => value ? (
+                                    {buyerCardFields.map(([label, value]) => value ? (
                                         <div key={label} style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '6px', fontSize: '11px' }}>
                                             <span style={{ color: '#888' }}>{label}</span>
                                             <span style={{ color: '#1a1a1a', fontWeight: '500', wordBreak: 'break-word' }}>{value}</span>
@@ -437,7 +495,7 @@ export default function AgreementPrintContent({ agreement }) {
                             )}
 
                             {termsObj.transactionType === 'BUY' && termsObj.topUpPlan && (
-                                <TermRow label={t('pdf.paymentPlan', 'Payment Plan')}>{String(termsObj.topUpPlan)}</TermRow>
+                                <TermRow label={t('pdf.paymentMethodsAndExtraInfo', 'Payment methods and other additional information')}>{String(termsObj.topUpPlan)}</TermRow>
                             )}
 
                             {/* Exchange details */}
@@ -506,40 +564,42 @@ export default function AgreementPrintContent({ agreement }) {
                         <div>
                             <div style={{ height: '48px', borderBottom: '0.5px dashed #aaa', marginBottom: '10px' }} />
                             <div style={{ fontSize: '12px', fontWeight: '500', color: '#1a1a1a' }}>
-                                {agreement.seller?.businessName || sellerUser?.fullName || '-'}
+                                {sellerSignatureName}
                             </div>
                             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
                                 {t('pdf.sellerRole', 'Seller / Authorized Representative')}
                             </div>
                             <div style={{ fontSize: '10px', color: '#888', marginTop: '8px' }}>
-                                {t('pdf.date', 'Date:')} _______________
+                                {t('pdf.date', 'Date:')} {agreement.acceptedAt ? acceptedAt : '_______________'}
                             </div>
                             {/* Stamp circle */}
-                            <div style={{ marginTop: '12px' }}>
-                                <div style={{
-                                    width: '64px', height: '64px',
-                                    border: '1.5px solid rgba(15,36,68,0.18)',
-                                    borderRadius: '50%',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '8px', fontWeight: '500',
-                                    color: 'rgba(15,36,68,0.25)',
-                                    textTransform: 'uppercase', letterSpacing: '0.04em',
-                                    textAlign: 'center', lineHeight: 1.4,
-                                }}>Official<br/>Stamp</div>
-                            </div>
+                            {showSellerStamp && (
+                                <div style={{ marginTop: '12px' }}>
+                                    <div style={{
+                                        width: '64px', height: '64px',
+                                        border: '1.5px solid rgba(15,36,68,0.18)',
+                                        borderRadius: '50%',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        fontSize: '8px', fontWeight: '500',
+                                        color: 'rgba(15,36,68,0.25)',
+                                        textTransform: 'uppercase', letterSpacing: '0.04em',
+                                        textAlign: 'center', lineHeight: 1.4,
+                                    }}>Official<br/>Stamp</div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Buyer signature */}
                         <div>
                             <div style={{ height: '48px', borderBottom: '0.5px dashed #aaa', marginBottom: '10px' }} />
                             <div style={{ fontSize: '12px', fontWeight: '500', color: '#1a1a1a' }}>
-                                {buyerUser?.fullName || '-'}
+                                {buyerSignatureName}
                             </div>
                             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
                                 {t('pdf.buyerRole', 'Buyer / Client')}
                             </div>
                             <div style={{ fontSize: '10px', color: '#888', marginTop: '8px' }}>
-                                {t('pdf.date', 'Date:')} _______________
+                                {t('pdf.date', 'Date:')} {agreement.acceptedAt ? acceptedAt : '_______________'}
                             </div>
                         </div>
                     </div>
@@ -560,8 +620,7 @@ export default function AgreementPrintContent({ agreement }) {
                     {t('pdf.bindingNote', 'This is a legally binding agreement between the parties identified above. Generated by the E-Nyandiko platform. Any disputes shall be resolved under applicable commercial law.')}
                 </div>
                 <div style={{ fontSize: '9px', color: '#bbb', textAlign: 'right', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
-                    {agreement.id}<br />
-                    {t('pdf.generatedOn', 'Generated')} {new Date().toLocaleString(locale)}
+                    {agreement.id}
                 </div>
             </div>
 

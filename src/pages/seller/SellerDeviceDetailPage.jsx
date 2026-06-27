@@ -753,7 +753,7 @@ export default function SellerDeviceDetailPage() {
         }
 
         if (mode === 'BUY' && !topUpPlan.trim()) {
-            setError(t('sellerDeviceDetail.topUpPlanRequired', 'Top-up plan is required for Buy (Kuguara)'));
+            setError(t('sellerDeviceDetail.topUpPlanRequired', 'Payment methods and other extra information is required for Buy (Kuguara)'));
             return;
         }
 
@@ -1310,7 +1310,7 @@ export default function SellerDeviceDetailPage() {
                                                             {mode === 'EXCHANGE' ? 'Select Granted Customer Device' : 'Selected Shared Device'}
                                                         </h3>
                                                         <p className="text-[10px] text-gray-500 mt-0.5">
-                                                            {mode === 'EXCHANGE' ? 'Choose the individual device shared with your shop.' : 'The shared device will prefill buyer information.'}
+                                                            {mode === 'EXCHANGE' ? 'Choose the individual device shared with your shop.' : 'The shared device will prefill seller information.'}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -1341,7 +1341,7 @@ export default function SellerDeviceDetailPage() {
                                                      <div className="mt-3 border border-gray-200 bg-white p-3">
                                                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs mb-3">
                                                              <div>
-                                                                 <p className="font-medium text-gray-900">Customer</p>
+                                                                 <p className="font-medium text-gray-900">{mode === 'BUY' ? 'Seller' : 'Customer'}</p>
                                                                  <p className="text-gray-700 mt-0.5">{selectedSharedExchangeDevice.owner?.user?.fullName || '-'}</p>
                                                              </div>
                                                              <div>
@@ -1375,10 +1375,14 @@ export default function SellerDeviceDetailPage() {
 
                                         {/* Client Information Section */}
                                         <div className="border border-gray-200 bg-gray-50 p-3">
-                                            <h3 className="text-sm font-semibold text-gray-900 mb-2">Client Information</h3>
+                                            <h3 className="text-sm font-semibold text-gray-900 mb-2 font-mono">
+                                                {mode === 'BUY' ? 'Seller Information' : mode === 'EXCHANGE' ? 'Customer Information' : 'Buyer Information'}
+                                            </h3>
                                             {!selectedSharedExchangeDevice && (
                                                 <div className="mb-3 relative">
-                                                    <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Search Existing Client</label>
+                                                    <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">
+                                                        {mode === 'BUY' ? 'Search Existing Seller' : 'Search Existing Client'}
+                                                    </label>
                                                     <select value={clientSearchTarget} onChange={(e) => {
                                                         const nextTarget = e.target.value;
                                                         setClientSearchTarget(nextTarget);
@@ -1569,11 +1573,12 @@ export default function SellerDeviceDetailPage() {
 
                                         {/* Top-Up Plan */}
                                         {mode === 'BUY' && (
-                                            <div>
-                                                <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Top-up Plan *</label>
-                                                <textarea value={topUpPlan} onChange={(e) => setTopUpPlan(e.target.value)} rows={4} placeholder="Describe installments / top-ups" className={inputClass} required />
-                                            </div>
-                                        )}
+                                             <div>
+                                                 <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wider mb-0.5">Payment methods and other extra information : *</label>
+                                                 <textarea value={topUpPlan} onChange={(e) => setTopUpPlan(e.target.value)} rows={4} placeholder="Provide the payment method (cash, momo or bank) or other additional information to provide" className={inputClass} required />
+                                                 <p className="text-[10px] text-gray-400 mt-1">Provide the payment method (cash, momo or bank) or other additional information to provide</p>
+                                             </div>
+                                         )}
 
                                         {/* Messages */}
                                         {error && <ErrorAlert message={error} />}

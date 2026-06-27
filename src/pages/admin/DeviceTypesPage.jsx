@@ -53,6 +53,7 @@ export default function DeviceTypesPage() {
     const [editingFieldId, setEditingFieldId] = useState('');
     const [editFieldLabel, setEditFieldLabel] = useState('');
     const [editFieldRequired, setEditFieldRequired] = useState(false);
+    const [editFieldUnique, setEditFieldUnique] = useState(false);
     const [editFieldOptions, setEditFieldOptions] = useState('');
     const [editFieldSortOrder, setEditFieldSortOrder] = useState(0);
 
@@ -60,6 +61,7 @@ export default function DeviceTypesPage() {
     const [fieldLabel, setFieldLabel] = useState('');
     const [fieldType, setFieldType] = useState('STRING');
     const [fieldRequired, setFieldRequired] = useState(false);
+    const [fieldUnique, setFieldUnique] = useState(false);
     const [fieldOptions, setFieldOptions] = useState('');
 
     // Multiple fields state
@@ -148,6 +150,7 @@ export default function DeviceTypesPage() {
                 label: labelTrimmed,
                 dataType: fieldType,
                 required: fieldRequired,
+                isUnique: fieldUnique,
                 options
             }
         ]);
@@ -156,6 +159,7 @@ export default function DeviceTypesPage() {
         setFieldLabel('');
         setFieldType('STRING');
         setFieldRequired(false);
+        setFieldUnique(false);
         setFieldOptions('');
     }
 
@@ -177,6 +181,7 @@ export default function DeviceTypesPage() {
                     label: field.label,
                     dataType: field.dataType,
                     required: field.required,
+                    isUnique: field.isUnique,
                     options: field.options
                 });
             }
@@ -219,6 +224,7 @@ export default function DeviceTypesPage() {
                 label: labelTrimmed,
                 dataType: fieldType,
                 required: fieldRequired,
+                isUnique: fieldUnique,
                 options
             });
 
@@ -226,6 +232,7 @@ export default function DeviceTypesPage() {
             setFieldLabel('');
             setFieldType('STRING');
             setFieldRequired(false);
+            setFieldUnique(false);
             setFieldOptions('');
             await refresh();
         } catch (err) {
@@ -271,6 +278,7 @@ export default function DeviceTypesPage() {
         setEditingFieldId(field.id);
         setEditFieldLabel(field.label || '');
         setEditFieldRequired(Boolean(field.required));
+        setEditFieldUnique(Boolean(field.isUnique));
         setEditFieldSortOrder(typeof field.sortOrder === 'number' ? field.sortOrder : 0);
         setEditFieldOptions(Array.isArray(field.options) ? field.options.join(', ') : '');
     }
@@ -279,6 +287,7 @@ export default function DeviceTypesPage() {
         setEditingFieldId('');
         setEditFieldLabel('');
         setEditFieldRequired(false);
+        setEditFieldUnique(false);
         setEditFieldOptions('');
         setEditFieldSortOrder(0);
     }
@@ -291,6 +300,7 @@ export default function DeviceTypesPage() {
             const payload = {
                 label: editFieldLabel.trim(),
                 required: editFieldRequired,
+                isUnique: editFieldUnique,
                 sortOrder: Number.isFinite(Number(editFieldSortOrder)) ? Number(editFieldSortOrder) : 0
             };
 
@@ -558,17 +568,31 @@ export default function DeviceTypesPage() {
                                     </div>
                                 )}
 
-                                <div className="flex items-center">
-                                    <input
-                                        id="fieldRequired"
-                                        type="checkbox"
-                                        checked={fieldRequired}
-                                        onChange={(e) => setFieldRequired(e.target.checked)}
-                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                                    />
-                                    <label htmlFor="fieldRequired" className="ml-2 block text-sm text-gray-700">
-                                        {t('admin.deviceTypes.requiredField', 'Required field')}
-                                    </label>
+                                <div className="flex flex-wrap gap-4">
+                                    <div className="flex items-center">
+                                        <input
+                                            id="fieldRequired"
+                                            type="checkbox"
+                                            checked={fieldRequired}
+                                            onChange={(e) => setFieldRequired(e.target.checked)}
+                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                        />
+                                        <label htmlFor="fieldRequired" className="ml-2 block text-sm text-gray-700">
+                                            {t('admin.deviceTypes.requiredField', 'Required field')}
+                                        </label>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <input
+                                            id="fieldUnique"
+                                            type="checkbox"
+                                            checked={fieldUnique}
+                                            onChange={(e) => setFieldUnique(e.target.checked)}
+                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                        />
+                                        <label htmlFor="fieldUnique" className="ml-2 block text-sm text-gray-700">
+                                            {t('admin.deviceTypes.uniqueField', 'Unique field')}
+                                        </label>
+                                    </div>
                                 </div>
 
                                 <button
@@ -607,6 +631,11 @@ export default function DeviceTypesPage() {
                                                         {field.required && (
                                                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">
                                                                 {t('admin.deviceTypes.required', 'Required')}
+                                                            </span>
+                                                        )}
+                                                        {field.isUnique && (
+                                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                {t('admin.deviceTypes.unique', 'Unique')}
                                                             </span>
                                                         )}
                                                     </div>
@@ -716,6 +745,11 @@ export default function DeviceTypesPage() {
                                                                 {t('admin.deviceTypes.required', 'Required')}
                                                             </span>
                                                         )}
+                                                        {field.isUnique && (
+                                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                {t('admin.deviceTypes.unique', 'Unique')}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     {editingFieldId === field.id ? (
                                                         <div className="space-y-3">
@@ -731,15 +765,26 @@ export default function DeviceTypesPage() {
                                                             </div>
 
                                                             <div className="flex items-center justify-between gap-3">
-                                                                <label className="flex items-center gap-2 text-sm text-gray-700">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={editFieldRequired}
-                                                                        onChange={(e) => setEditFieldRequired(e.target.checked)}
-                                                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                                                                    />
-                                                                    {t('admin.deviceTypes.required', 'Required')}
-                                                                </label>
+                                                                <div className="flex items-center gap-3">
+                                                                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={editFieldRequired}
+                                                                            onChange={(e) => setEditFieldRequired(e.target.checked)}
+                                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                                                        />
+                                                                        {t('admin.deviceTypes.required', 'Required')}
+                                                                    </label>
+                                                                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={editFieldUnique}
+                                                                            onChange={(e) => setEditFieldUnique(e.target.checked)}
+                                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                                                        />
+                                                                        {t('admin.deviceTypes.unique', 'Unique')}
+                                                                    </label>
+                                                                </div>
 
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="text-xs text-gray-600">Sort</span>

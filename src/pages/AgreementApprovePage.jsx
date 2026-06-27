@@ -167,8 +167,21 @@ export default function AgreementApprovePage() {
         );
     }
 
-    const sellerName = agreement?.seller?.user?.fullName || 'Seller';
-    const buyerName = agreement?.buyer?.user?.fullName || 'Client';
+    let transactionType = null;
+    try {
+        const parsed = typeof agreement?.terms === 'string' ? JSON.parse(agreement.terms) : agreement?.terms;
+        transactionType = parsed?.transactionType || null;
+    } catch {
+        transactionType = null;
+    }
+
+    const isBuy = transactionType === 'BUY';
+    const sellerName = isBuy
+        ? (agreement?.buyer?.user?.fullName || 'Client')
+        : (agreement?.seller?.businessName || agreement?.seller?.user?.fullName || 'Seller');
+    const buyerName = isBuy
+        ? (agreement?.seller?.businessName || agreement?.seller?.user?.fullName || 'Seller')
+        : (agreement?.buyer?.user?.fullName || 'Client');
 
     return (
         <div className="min-h-screen bg-gray-50">

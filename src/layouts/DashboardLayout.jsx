@@ -1,13 +1,75 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import logo from '../images/E-Nyandiko.png';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import * as subscriptionApi from '@/api/subscriptionApi';
+import SellerSubscriptionGate from '@/components/SellerSubscriptionGate';
+import LoadingLogo from '@/components/LoadingLogo';
+import ErrorAlert from '@/components/ErrorAlert';
+import { formatApiError } from '@/utils/formatters';
 
 export default function DashboardLayout() {
     const { t } = useTranslation();
     const { user, logout, type } = useAuth();
+    const location = useLocation();
+    const isShop = type === 'SHOP';
+    const isProfilePage = location.pathname === '/profile';
+
+    const [subscription, setSubscription] = useState(null);
+    const [subLoading, setSubLoading] = useState(isShop);
+    const [subError, setSubError] = useState(null);
+    const [claimLoading, setClaimLoading] = useState(false);
+
+    const activeSubscription = subscription?.activeSubscription || null;
+    const hasActiveSubscription = Boolean(activeSubscription);
+    const subscriptionExpired = activeSubscription && new Date(activeSubscription.endAt) < new Date();
+
+    const isBlocked = isShop && !isProfilePage && (!hasActiveSubscription || subscriptionExpired);
+
+    useEffect(() => {
+        if (!isShop) return;
+        let cancelled = false;
+
+        async function fetchSub() {
+            setSubLoading(true);
+            setSubError(null);
+            try {
+                const res = await subscriptionApi.getMySubscription();
+                if (!cancelled) {
+                    setSubscription(res?.data || null);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setSubError(formatApiError(err));
+                }
+            } finally {
+                if (!cancelled) {
+                    setSubLoading(false);
+                }
+            }
+        }
+
+        fetchSub();
+        return () => {
+            cancelled = true;
+        };
+    }, [isShop]);
+
+    async function onClaimSubscription() {
+        setClaimLoading(true);
+        setSubError(null);
+        try {
+            await subscriptionApi.claimSubscription();
+            const refreshed = await subscriptionApi.getMySubscription();
+            setSubscription(refreshed?.data || null);
+        } catch (err) {
+            setSubError(formatApiError(err));
+        } finally {
+            setClaimLoading(false);
+        }
+    }
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [supportOpen, setSupportOpen] = useState(false);
     const supportRef = useRef(null);
@@ -266,7 +328,23 @@ export default function DashboardLayout() {
                 {sidebarOpen && <div className="fixed inset-0 bg-black bg-opacity-30 z-10 lg:hidden" onClick={closeSidebar} />}
 
                 <main className="flex-1 min-w-0 lg:ml-56">
-                    <Outlet />
+                    {subLoading ? (
+                        <div className="flex justify-center py-12">
+                            <LoadingLogo />
+                        </div>
+                    ) : subError ? (
+                        <div className="p-6">
+                            <ErrorAlert message={subError} />
+                        </div>
+                    ) : isBlocked ? (
+                        <SellerSubscriptionGate
+                            subscription={subscription}
+                            onClaim={onClaimSubscription}
+                            claimLoading={claimLoading}
+                        />
+                    ) : (
+                        <Outlet />
+                    )}
                 </main>
             </div>
         </div>

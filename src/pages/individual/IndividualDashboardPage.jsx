@@ -52,6 +52,8 @@ export default function IndividualDashboardPage() {
     const [editImagePreviews, setEditImagePreviews] = useState([]);
     const [editTitleError, setEditTitleError] = useState(null);
     const [editSubmitLoading, setEditSubmitLoading] = useState(false);
+    const [editDetailsLoading, setEditDetailsLoading] = useState(false);
+    const [deviceToMarkStolen, setDeviceToMarkStolen] = useState(null);
     const [openActionsId, setOpenActionsId] = useState(null);
 
     function setEditField(key, value) {
@@ -112,9 +114,8 @@ export default function IndividualDashboardPage() {
         };
     }, []);
 
-    async function markAsStolenDevice(deviceId) {
-        if (!window.confirm('Mark this device as stolen? This action cannot be undone.')) return;
-
+    // Custom Stolen Modal Confirmation will trigger this
+    async function performMarkAsStolen(deviceId) {
         setActionLoading(`stolen-${deviceId}`);
         try {
             setDevices(prev =>
@@ -156,8 +157,28 @@ export default function IndividualDashboardPage() {
     }
 
     async function handleEditDevice(device) {
-        setActionLoading(`edit-${device.id}`);
+        setEditingDevice(device);
+        setEditTitle(device.title || '');
+        setEditDetailsLoading(true);
         setError(null);
+
+        // Pre-fill initial fields if available
+        const fieldsObj = {};
+        if (device.fieldValues) {
+            device.fieldValues.forEach(fv => {
+                if (fv.deviceField?.key) {
+                    fieldsObj[fv.deviceField.key] = fv.value;
+                }
+            });
+        }
+        setEditFields(fieldsObj);
+        setEditImages([]);
+        if (device.images) {
+            setEditImagePreviews(device.images.map(img => img.url));
+        } else {
+            setEditImagePreviews([]);
+        }
+
         try {
             const res = await deviceApi.getMyDevice(device.id);
             const fullDevice = res.data;
@@ -165,27 +186,25 @@ export default function IndividualDashboardPage() {
             setEditTitle(fullDevice.title || '');
             
             // Map the fieldValues array to a key-value object
-            const fieldsObj = {};
+            const fullFieldsObj = {};
             if (fullDevice.fieldValues) {
                 fullDevice.fieldValues.forEach(fv => {
                     if (fv.deviceField?.key) {
-                        fieldsObj[fv.deviceField.key] = fv.value;
+                        fullFieldsObj[fv.deviceField.key] = fv.value;
                     }
                 });
             }
-            setEditFields(fieldsObj);
+            setEditFields(fullFieldsObj);
             
             // Images
-            setEditImages([]);
             if (fullDevice.images) {
                 setEditImagePreviews(fullDevice.images.map(img => img.url));
-            } else {
-                setEditImagePreviews([]);
             }
         } catch (err) {
             setError(err.message || t('individualDashboard.updateError', 'Failed to load device details'));
+            setEditingDevice(null); // close modal on error
         } finally {
-            setActionLoading(null);
+            setEditDetailsLoading(false);
         }
     }
 
@@ -251,15 +270,73 @@ export default function IndividualDashboardPage() {
         }
     }
 
-    const soldDevices = devices.filter((d) => {
-        const hasAgreement = Boolean(d.agreements?.length);
-        return d.status === 'SOLD' || hasAgreement;
+    const getTransactionType = (agreement) => {
+        if (!agreement?.terms) return null;
+        try {
+            const parsed = typeof agreement.terms === 'string' ? JSON.parse(agreement.terms) : agreement.terms;
+            return parsed?.transactionType || null;
+        } catch {
+            return null;
+        }
+    };
+
+    const pendingBoughtAgreements = boughtAgreements.filter(a => a.status === 'PENDING');
+    
+    const acceptedBoughtAgreements = boughtAgreements.filter(a => {
+        if (a.status !== 'ACCEPTED') return false;
+        return getTransactionType(a) !== 'BUY';
     });
 
-    const activeDevices = devices.filter((d) => !soldDevices.some((s) => s.id === d.id));
-    const pendingBoughtAgreements = boughtAgreements.filter(a => a.status === 'PENDING');
-    const acceptedBoughtAgreements = boughtAgreements.filter(a => a.status === 'ACCEPTED');
+    const soldSharedAgreements = boughtAgreements.filter(a => {
+        if (a.status !== 'ACCEPTED') return false;
+        return getTransactionType(a) === 'BUY';
+    });
+
+    const soldOwnedDevices = devices.filter((d) => {
+        const hasAcceptedAgreement = Boolean(d.agreements?.length && d.agreements.some(a => a.status === 'ACCEPTED'));
+        return d.status === 'SOLD' || hasAcceptedAgreement;
+    });
+
+    const activeDevices = devices.filter((d) => !soldOwnedDevices.some((s) => s.id === d.id));
+
+    const soldItems = [
+        ...soldOwnedDevices.map(d => {
+            const acceptedAgreement = d.agreements?.find(a => a.status === 'ACCEPTED');
+            const buyerName = acceptedAgreement?.buyer?.user?.fullName || 'Client';
+            return {
+                id: d.id,
+                title: d.title || `${d.deviceType?.name || 'Device'} #${d.id.slice(0, 8)}`,
+                deviceType: d.deviceType,
+                status: d.status,
+                createdAt: d.createdAt,
+                images: d.images,
+                agreements: d.agreements,
+                buyerName
+            };
+        }),
+        ...soldSharedAgreements.map(a => {
+            const buyerName = a.seller?.businessName || a.seller?.user?.fullName || 'Shop';
+            return {
+                id: a.device?.id || a.id,
+                title: a.device?.title || `${a.device?.deviceType?.name || 'Device'} #${(a.device?.id || a.id).slice(0, 8)}`,
+                deviceType: a.device?.deviceType,
+                status: 'SOLD',
+                createdAt: a.device?.createdAt || a.createdAt,
+                images: a.device?.images || [],
+                agreements: [{ id: a.id }],
+                buyerName
+            };
+        })
+    ];
+
     const canAddDevice = true;
+
+    const tabs = [
+        { id: 'ACTIVE', label: t('individualDashboard.activeTab', 'Active'), count: activeDevices.length },
+        { id: 'SOLD', label: t('individualDashboard.soldTab', 'Sold'), count: soldItems.length },
+        { id: 'INCOMING', label: t('individualDashboard.incomingTab', 'Incoming Offers'), count: pendingBoughtAgreements.length },
+        { id: 'PURCHASES', label: t('individualDashboard.purchasesTab', 'My purchases'), count: acceptedBoughtAgreements.length }
+    ];
 
     if (loading) {
         return (
@@ -358,40 +435,35 @@ export default function IndividualDashboardPage() {
                     </div>
                 </div> */}
 
-                {/* Tabs - Minimal */}
-                <div className="mb-5">
-                    <div className="inline-flex border border-gray-200 bg-white p-0.5">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('ACTIVE')}
-                            className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-none ${activeTab === 'ACTIVE'
-                                ? 'bg-gray-900 text-white'
-                                : 'text-gray-700 hover:bg-gray-50'
-                                }`}
-                        >
-                            {t('individualDashboard.activeTab', 'Active')} ({activeDevices.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('SOLD')}
-                            className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-none ${activeTab === 'SOLD'
-                                ? 'bg-gray-900 text-white'
-                                : 'text-gray-700 hover:bg-gray-50'
-                                }`}
-                        >
-                            {t('individualDashboard.soldTab', 'Sold')} ({soldDevices.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('INCOMING')}
-                            className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-none ${activeTab === 'INCOMING'
-                                ? 'bg-gray-900 text-white'
-                                : 'text-gray-700 hover:bg-gray-50'
-                                }`}
-                        >
-                            {t('individualDashboard.incomingTab', 'Incoming Offers')} ({pendingBoughtAgreements.length})
-                        </button>
-                    </div>
+                {/* Tabs Navigation */}
+                <div className="border-b border-gray-200 mb-6 overflow-x-auto">
+                    <nav className="flex items-center space-x-1 min-w-max -mb-px" aria-label="Tabs">
+                        {tabs.map((tab, index) => {
+                            const isActive = activeTab === tab.id;
+                            return (
+                                <div key={tab.id} className="flex items-center">
+                                    {index > 0 && <span className="text-gray-300 select-none px-3 font-light">|</span>}
+                                    <button
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`
+                                            py-3 px-1 border-b-2 font-medium text-sm whitespace-nowrap transition-colors flex items-center gap-1.5
+                                            ${isActive
+                                                ? 'border-gray-900 text-gray-900 font-semibold'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                            }
+                                        `}
+                                    >
+                                        <span>{tab.label}</span>
+                                        <span className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold rounded-full transition-colors ${
+                                            isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 border border-gray-200'
+                                        }`}>
+                                            {tab.count}
+                                        </span>
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </nav>
                 </div>
 
                 {/* Active Devices */}
@@ -526,7 +598,7 @@ export default function IndividualDashboardPage() {
                                                                     <button
                                                                         onClick={() => {
                                                                             setOpenActionsId(null);
-                                                                            markAsStolenDevice(device.id);
+                                                                            setDeviceToMarkStolen(device);
                                                                         }}
                                                                         disabled={actionLoading === `stolen-${device.id}`}
                                                                         className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
@@ -559,14 +631,14 @@ export default function IndividualDashboardPage() {
                                     {t('individualDashboard.soldDevices', 'Sold Devices')}
                                 </h2>
                                 <p className="text-[10px] text-gray-500 mt-0.5">
-                                    {soldDevices.length === 0
+                                    {soldItems.length === 0
                                         ? t('individualDashboard.noSoldDevices', 'No sold devices yet.')
-                                        : `${soldDevices.length} device(s)`}
+                                        : `${soldItems.length} device(s)`}
                                 </p>
                             </div>
-                            {soldDevices.length > 0 ? (
+                            {soldItems.length > 0 ? (
                                 <div className="divide-y divide-gray-100">
-                                    {soldDevices.map((device) => {
+                                    {soldItems.map((device) => {
                                         const agreementId = device.agreements?.[0]?.id || null;
 
                                         return (
@@ -600,6 +672,11 @@ export default function IndividualDashboardPage() {
                                                             <p className="text-[10px] text-gray-500 mb-0.5">
                                                                 {t('individualDashboard.type', 'Type')}: {device.deviceType?.name || 'Unknown'}
                                                             </p>
+                                                            {device.buyerName && (
+                                                                <p className="text-[10px] text-gray-500 mb-0.5">
+                                                                    {t('individualDashboard.buyer', 'Buyer')}: {device.buyerName}
+                                                                </p>
+                                                            )}
                                                             <p className="text-[10px] text-gray-400">
                                                                 {t('common.createdAt', 'Created')}: {formatDate(device.createdAt, i18n.language)}
                                                             </p>
@@ -635,157 +712,74 @@ export default function IndividualDashboardPage() {
                     </div>
                 )}
 
-                {/* Incoming / Bought Agreements Tab */}
+                {/* Incoming Tab */}
                 {activeTab === 'INCOMING' && (
-                    <div className="space-y-6">
-                        {/* Pending Approvals */}
-                        <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
-                            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                                <h2 className="text-sm font-semibold text-gray-900">
-                                    {t('individualDashboard.pendingOffers', 'Offers Pending Approval')}
-                                </h2>
-                                <p className="text-[10px] text-gray-500 mt-0.5">
-                                    {pendingBoughtAgreements.length === 0
-                                        ? t('individualDashboard.noPendingOffers', 'No pending offers requiring your approval.')
-                                        : `${pendingBoughtAgreements.length} offer(s) waiting for you`}
-                                </p>
-                            </div>
-
-                            {pendingBoughtAgreements.length > 0 ? (
-                                <div className="divide-y divide-gray-100">
-                                    {pendingBoughtAgreements.map((agreement) => {
-                                        const sellerName = agreement.seller?.businessName || agreement.seller?.user?.fullName || 'Seller';
-                                        return (
-                                            <div key={agreement.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="flex-1 flex gap-3 items-start">
-                                                        {/* Device Image Thumbnail */}
-                                                        <div className="w-12 h-12 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
-                                                            {agreement.device?.images && agreement.device.images.length > 0 ? (
-                                                                <img
-                                                                    src={agreement.device.images[0].url}
-                                                                    alt={agreement.device.title}
-                                                                    className="w-full h-full object-cover"
-                                                                />
-                                                            ) : (
-                                                                <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                                                </svg>
-                                                            )}
-                                                        </div>
-
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-center flex-wrap gap-2 mb-1">
-                                                                <h3 className="text-sm font-semibold text-gray-900 truncate">
-                                                                    {agreement.device?.title || `${agreement.device?.deviceType?.name || 'Device'} #${agreement.id.slice(0, 8)}`}
-                                                                </h3>
-                                                                <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border border-yellow-200 text-yellow-700 bg-yellow-50">
-                                                                    {agreement.status}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-[10px] text-gray-500 mb-0.5">
-                                                                {t('individualDashboard.seller', 'Seller')}: {sellerName}
-                                                            </p>
-                                                            <p className="text-[10px] text-gray-500 mb-0.5">
-                                                                {t('individualDashboard.price', 'Price')}: {agreement.price} {agreement.currency}
-                                                            </p>
-                                                            <p className="text-[10px] text-gray-400">
-                                                                {t('common.createdAt', 'Received')}: {formatDate(agreement.createdAt, i18n.language)}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="flex gap-1.5">
-                                                        <Link
-                                                            to={`/agreements/${agreement.id}/pdf`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="px-2.5 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 rounded-none hover:bg-gray-50 transition-colors"
-                                                        >
-                                                            {t('individualDashboard.viewAgreement', 'View PDF')}
-                                                        </Link>
-                                                        <button
-                                                            onClick={() => handleConfirmAgreement(agreement.id)}
-                                                            disabled={actionLoading === `confirm-${agreement.id}`}
-                                                            className="px-2.5 py-1 text-[10px] font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800 transition-colors disabled:opacity-60"
-                                                        >
-                                                            {actionLoading === `confirm-${agreement.id}` ? '...' : t('individualDashboard.approveButton', 'Confirm')}
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="px-4 py-12 text-center">
-                                    <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                    </svg>
-                                    <p className="text-xs text-gray-500">
-                                        {t('individualDashboard.noPendingOffers', 'No pending offers requiring your approval.')}
-                                    </p>
-                                </div>
-                            )}
+                    <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
+                        <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                            <h2 className="text-sm font-semibold text-gray-900">
+                                {t('individualDashboard.pendingOffers', 'Offers Pending Approval')}
+                            </h2>
+                            <p className="text-[10px] text-gray-500 mt-0.5">
+                                {pendingBoughtAgreements.length === 0
+                                    ? t('individualDashboard.noPendingOffers', 'No pending offers requiring your approval.')
+                                    : `${pendingBoughtAgreements.length} offer(s) waiting for you`}
+                            </p>
                         </div>
 
-                        {/* Approved Purchases */}
-                        <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
-                            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                                <h2 className="text-sm font-semibold text-gray-900">
-                                    {t('individualDashboard.approvedPurchases', 'My Purchases')}
-                                </h2>
-                                <p className="text-[10px] text-gray-500 mt-0.5">
-                                    {acceptedBoughtAgreements.length === 0
-                                        ? t('individualDashboard.noPurchases', 'No completed purchases.')
-                                        : `${acceptedBoughtAgreements.length} device(s) purchased`}
-                                </p>
-                            </div>
-
-                            {acceptedBoughtAgreements.length > 0 ? (
-                                <div className="divide-y divide-gray-100">
-                                    {acceptedBoughtAgreements.map((agreement) => {
-                                        const sellerName = agreement.seller?.businessName || agreement.seller?.user?.fullName || 'Seller';
-                                        return (
-                                            <div key={agreement.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="flex-1 flex gap-3 items-start">
-                                                        {/* Device Image Thumbnail */}
-                                                        <div className="w-12 h-12 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
-                                                            {agreement.device?.images && agreement.device.images.length > 0 ? (
-                                                                <img
-                                                                    src={agreement.device.images[0].url}
-                                                                    alt={agreement.device.title}
-                                                                    className="w-full h-full object-cover"
-                                                                />
-                                                            ) : (
-                                                                <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                                                </svg>
-                                                            )}
-                                                        </div>
-
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-center flex-wrap gap-2 mb-1">
-                                                                <h3 className="text-sm font-semibold text-gray-900 truncate">
-                                                                    {agreement.device?.title || `${agreement.device?.deviceType?.name || 'Device'} #${agreement.id.slice(0, 8)}`}
-                                                                </h3>
-                                                                <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border border-green-200 text-green-700 bg-green-50">
-                                                                    {agreement.status}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-[10px] text-gray-500 mb-0.5">
-                                                                {t('individualDashboard.seller', 'Seller')}: {sellerName}
-                                                            </p>
-                                                            <p className="text-[10px] text-gray-500 mb-0.5">
-                                                                {t('individualDashboard.price', 'Price')}: {agreement.price} {agreement.currency}
-                                                            </p>
-                                                            <p className="text-[10px] text-gray-400">
-                                                                {t('common.acceptedAt', 'Accepted')}: {formatDate(agreement.acceptedAt || agreement.updatedAt, i18n.language)}
-                                                            </p>
-                                                        </div>
+                        {pendingBoughtAgreements.length > 0 ? (
+                            <div className="divide-y divide-gray-100">
+                                {pendingBoughtAgreements.map((agreement) => {
+                                    const creatorName = agreement.seller?.businessName || agreement.seller?.user?.fullName || 'Shop';
+                                    const tType = getTransactionType(agreement);
+                                    let relationLabel = '';
+                                    if (tType === 'BUY') {
+                                        relationLabel = `${t('individualDashboard.buyer', 'Buyer')}: ${creatorName}`;
+                                    } else if (tType === 'EXCHANGE') {
+                                        relationLabel = `${t('individualDashboard.exchangePartner', 'Exchange Partner')}: ${creatorName}`;
+                                    } else {
+                                        relationLabel = `${t('individualDashboard.seller', 'Seller')}: ${creatorName}`;
+                                    }
+                                    return (
+                                        <div key={agreement.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex-1 flex gap-3 items-start">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-12 h-12 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {agreement.device?.images && agreement.device.images.length > 0 ? (
+                                                            <img
+                                                                src={agreement.device.images[0].url}
+                                                                alt={agreement.device.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
                                                     </div>
 
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center flex-wrap gap-2 mb-1">
+                                                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                {agreement.device?.title || `${agreement.device?.deviceType?.name || 'Device'} #${agreement.id.slice(0, 8)}`}
+                                                            </h3>
+                                                            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border border-yellow-200 text-yellow-700 bg-yellow-50">
+                                                                {agreement.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[10px] text-gray-500 mb-0.5">
+                                                            {relationLabel}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-500 mb-0.5">
+                                                            {t('individualDashboard.price', 'Price')}: {agreement.price} {agreement.currency}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-400">
+                                                            {t('common.createdAt', 'Received')}: {formatDate(agreement.createdAt, i18n.language)}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-1.5">
                                                     <Link
                                                         to={`/agreements/${agreement.id}/pdf`}
                                                         target="_blank"
@@ -794,22 +788,120 @@ export default function IndividualDashboardPage() {
                                                     >
                                                         {t('individualDashboard.viewAgreement', 'View PDF')}
                                                     </Link>
+                                                    <button
+                                                        onClick={() => handleConfirmAgreement(agreement.id)}
+                                                        disabled={actionLoading === `confirm-${agreement.id}`}
+                                                        className="px-2.5 py-1 text-[10px] font-medium bg-gray-900 text-white rounded-none hover:bg-gray-800 transition-colors disabled:opacity-60"
+                                                    >
+                                                        {actionLoading === `confirm-${agreement.id}` ? '...' : t('individualDashboard.approveButton', 'Confirm')}
+                                                    </button>
                                                 </div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="px-4 py-12 text-center">
-                                    <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                    </svg>
-                                    <p className="text-xs text-gray-500">
-                                        {t('individualDashboard.noPurchases', 'No completed purchases.')}
-                                    </p>
-                                </div>
-                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <div className="px-4 py-12 text-center">
+                                <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <p className="text-xs text-gray-500">
+                                    {t('individualDashboard.noPendingOffers', 'No pending offers requiring your approval.')}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* Purchases Tab */}
+                {activeTab === 'PURCHASES' && (
+                    <div className="bg-white border border-gray-200 overflow-hidden shadow-sm">
+                        <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                            <h2 className="text-sm font-semibold text-gray-900">
+                                {t('individualDashboard.approvedPurchases', 'My Purchases')}
+                            </h2>
+                            <p className="text-[10px] text-gray-500 mt-0.5">
+                                {acceptedBoughtAgreements.length === 0
+                                    ? t('individualDashboard.noPurchases', 'No completed purchases.')
+                                    : `${acceptedBoughtAgreements.length} device(s) purchased`}
+                            </p>
                         </div>
+
+                        {acceptedBoughtAgreements.length > 0 ? (
+                            <div className="divide-y divide-gray-100">
+                                {acceptedBoughtAgreements.map((agreement) => {
+                                    const creatorName = agreement.seller?.businessName || agreement.seller?.user?.fullName || 'Shop';
+                                    const tType = getTransactionType(agreement);
+                                    let relationLabel = '';
+                                    if (tType === 'EXCHANGE') {
+                                        relationLabel = `${t('individualDashboard.exchangePartner', 'Exchange Partner')}: ${creatorName}`;
+                                    } else {
+                                        relationLabel = `${t('individualDashboard.seller', 'Seller')}: ${creatorName}`;
+                                    }
+                                    return (
+                                        <div key={agreement.id} className="px-4 py-3 hover:bg-gray-50 transition-colors">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex-1 flex gap-3 items-start">
+                                                    {/* Device Image Thumbnail */}
+                                                    <div className="w-12 h-12 bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                                                        {agreement.device?.images && agreement.device.images.length > 0 ? (
+                                                            <img
+                                                                src={agreement.device.images[0].url}
+                                                                alt={agreement.device.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                            </svg>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center flex-wrap gap-2 mb-1">
+                                                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                                                {agreement.device?.title || `${agreement.device?.deviceType?.name || 'Device'} #${agreement.id.slice(0, 8)}`}
+                                                            </h3>
+                                                            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border border-green-200 text-green-700 bg-green-50">
+                                                                {agreement.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[10px] text-gray-500 mb-0.5">
+                                                            {relationLabel}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-500 mb-0.5">
+                                                            {t('individualDashboard.price', 'Price')}: {agreement.price} {agreement.currency}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-400">
+                                                            {t('common.acceptedAt', 'Accepted')}: {formatDate(agreement.acceptedAt || agreement.updatedAt, i18n.language)}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <Link
+                                                    to={`/agreements/${agreement.id}/pdf`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="px-2.5 py-1 text-[10px] font-medium border border-gray-300 text-gray-700 rounded-none hover:bg-gray-50 transition-colors"
+                                                >
+                                                    {t('individualDashboard.viewAgreement', 'View PDF')}
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <div className="px-4 py-12 text-center">
+                                <svg className="h-10 w-10 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <p className="text-xs text-gray-500">
+                                    {t('individualDashboard.noPurchases', 'No completed purchases.')}
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
@@ -829,7 +921,12 @@ export default function IndividualDashboardPage() {
                                 Close
                             </button>
                         </div>
-                        <div className="p-4 max-h-[75vh] overflow-y-auto">
+                        <div className="p-4 max-h-[75vh] overflow-y-auto relative">
+                            {editDetailsLoading && (
+                                <div className="absolute inset-0 bg-white bg-opacity-75 z-10 flex items-center justify-center">
+                                    <LoadingLogo label="Loading device details..." />
+                                </div>
+                            )}
                             <form onSubmit={handleUpdateDevice} className="space-y-4">
                                 {/* Device Type */}
                                 <div>
@@ -935,6 +1032,53 @@ export default function IndividualDashboardPage() {
                                     </button>
                                 </div>
                             </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {/* Stolen Device Confirmation Modal */}
+            {deviceToMarkStolen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50 overflow-y-auto animate-fade-in">
+                    <div className="bg-white border border-gray-200 shadow-xl max-w-md w-full overflow-hidden transform transition-transform duration-300 ease-out scale-100">
+                        <div className="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                            <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5 text-red-600">
+                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                                <span>Report Device Stolen</span>
+                            </h2>
+                            <button
+                                onClick={() => setDeviceToMarkStolen(null)}
+                                className="text-gray-500 hover:text-gray-700 font-medium text-xs hover:underline"
+                            >
+                                Close
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-3">
+                            <p className="text-xs text-gray-700">
+                                Are you sure you want to mark <strong className="text-gray-900">{deviceToMarkStolen.title || `${deviceToMarkStolen.deviceType?.name || 'Device'} #${deviceToMarkStolen.id.slice(0, 8)}`}</strong> as stolen?
+                            </p>
+                            <div className="bg-red-50 border border-red-200 p-3 rounded-none text-xs text-red-800">
+                                <strong>Warning:</strong> Marking this device as stolen will restrict it from being sold. This action cannot be undone.
+                            </div>
+                        </div>
+                        <div className="px-4 py-3 bg-gray-50 border-t border-gray-200 flex gap-3">
+                            <button
+                                onClick={() => setDeviceToMarkStolen(null)}
+                                className="flex-1 px-4 py-2 border border-gray-300 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={async () => {
+                                    const devId = deviceToMarkStolen.id;
+                                    setDeviceToMarkStolen(null);
+                                    await performMarkAsStolen(devId);
+                                }}
+                                className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
+                            >
+                                Mark Stolen
+                            </button>
                         </div>
                     </div>
                 </div>
