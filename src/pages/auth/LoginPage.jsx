@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
@@ -10,9 +10,11 @@ import ErrorAlert from '@/components/ErrorAlert';
 export default function LoginPage() {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const location = useLocation();
     const { login } = useAuth();
+    const notice = location.state?.message || null;
 
-    const [email, setEmail] = useState('');
+    const [email, setEmail] = useState(location.state?.email || '');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState(null);
@@ -35,6 +37,11 @@ export default function LoginPage() {
             navigate(getPostLoginPath(authData?.user), { replace: true });
         } catch (err) {
             const msg = err?.message || 'Login failed';
+            if (err?.errors?.code === 'EMAIL_NOT_VERIFIED') {
+                // Unverified account: send a fresh code and take the user to the verification screen.
+                navigate('/verify-code', { state: { email: err.errors.email || email, resend: true } });
+                return;
+            }
             if (typeof msg === 'string' && msg.toLowerCase().includes('expired')) {
                 navigate(`/forgot-password?email=${encodeURIComponent(email)}`);
                 return;
@@ -67,6 +74,11 @@ export default function LoginPage() {
                         {t('login.subtitle', 'Sign in to your account')}
                     </p>
                 </div>
+                    {notice && !error && (
+                        <div className="mb-3.5 bg-green-50 border border-green-200 p-2.5 rounded-none text-center">
+                            <p className="text-xs font-medium text-green-800">{notice}</p>
+                        </div>
+                    )}
                     <form className="space-y-3.5" onSubmit={onSubmit}>
                         {/* Email Field */}
                         <div>

@@ -20,7 +20,7 @@ export default function RegisterPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [success, setSuccess] = useState(false);
+    const success = false;
 
     const isBusiness = registrationType === 'BUSINESS';
 
@@ -53,8 +53,9 @@ export default function RegisterPage() {
         try {
             const userType = isBusiness ? 'SHOP' : 'INDIVIDUAL';
 
+            let result;
             if (isBusiness) {
-                await register({
+                result = await register({
                     fullName,
                     email,
                     phone,
@@ -63,7 +64,7 @@ export default function RegisterPage() {
                     type: userType
                 });
             } else {
-                await clientRegister({
+                result = await clientRegister({
                     fullName,
                     email,
                     phone,
@@ -71,8 +72,14 @@ export default function RegisterPage() {
                     type: userType
                 });
             }
-            setSuccess(true);
-            navigate('/verify-code', { state: { email } });
+            // Go straight to the code entry screen; the account can't log in until verified.
+            navigate('/verify-code', {
+                state: {
+                    email: result?.email || email.trim().toLowerCase(),
+                    emailSent: result?.emailSent !== false
+                }
+            });
+            return;
         } catch (err) {
             setError(err.message || 'Registration failed');
         } finally {
